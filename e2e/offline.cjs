@@ -25,7 +25,7 @@ const step = msg => console.log('✓', msg)
 async function openScan(page, opts) {
   await page.waitForSelector('[data-nav="move"]', opts)
   await page.click('[data-nav="move"]')
-  await page.waitForSelector('text=Ready to check OUT', opts)
+  await page.waitForSelector('text=/Ready to (check OUT|load)/', opts)
 }
 
 async function scan(page, code) {

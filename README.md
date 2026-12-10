@@ -13,6 +13,10 @@ driven by any USB/Bluetooth barcode scanner in keyboard (HID) mode — no driver
   person, van or job; filter by unit (scan a label), direction, vehicle and dates; CSV export; scans
   waiting to sync and sync conflicts are shown on top.
 - **Undo a scan / change van** — wrong item or wrong van: fix it from the scan list (see below).
+- **Load sheet** — on Check out / in, with a van selected: a printable list of what is on it (today's
+  loads when returns aren't scanned), grouped by product, a tick box per piece and signature lines.
+- The van, direction and reference being loaded are **remembered on the device for 12 hours**, so
+  switching tabs or reloading doesn't silently drop the van from the next scans.
 - **Damaged / lost** — report damage with a note (while unloading, or from Inventory); mark a piece
   lost outside a stocktake. **Overdue** items (out longer than N days, set in Settings → Company)
   are listed on the Overview.
@@ -194,7 +198,8 @@ Read RPCs used by the offline cache and History: `my_orgs`, `pull_units`, `pull_
 Every table has RLS keyed on `org_members` + `auth.uid()`. Composite foreign keys
 (`(product_id, org_id)`, `(unit_id, org_id)`, `(session_id, org_id)`) make cross-tenant links
 impossible even for a member of two companies. RPCs are `SECURITY DEFINER` and check membership
-themselves; `anon` cannot execute any of them.
+themselves; `anon` cannot execute any of them — except `ping()`, which returns the server time and
+nothing else (see *Keep-alive* in DEPLOY.md).
 
 ## Tests
 

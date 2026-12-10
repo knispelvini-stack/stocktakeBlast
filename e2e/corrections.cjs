@@ -41,7 +41,7 @@ async function scan(page, code) {
   await page.goto('http://localhost:5190/')
   await page.waitForSelector('h1:has-text("Overview")')
   await page.click('[data-nav="move"]')
-  await page.waitForSelector('text=Ready to check OUT')
+  await page.waitForSelector('text=/Ready to (check OUT|load)/')
 
   // ── wrong van after sync → Change van
   await scan(page, 'VEH-01')

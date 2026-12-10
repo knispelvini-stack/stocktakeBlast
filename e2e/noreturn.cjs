@@ -91,7 +91,7 @@ async function eventually(fn, expected, ms = 15000) {
   await page.reload()
   await page.waitForSelector('h1:has-text("Overview")')
   await page.click('[data-nav="move"]')
-  await page.waitForSelector('text=Ready to check OUT')
+  await page.waitForSelector('text=/Ready to (check OUT|load)/')
   await page.locator('.sidebar .sync-main').filter({ hasText: 'Synced' }).waitFor({ timeout: 20000 })
   await scan(page, 'VEH-01')
   await flash.filter({ hasText: 'Loading Van 2' }).waitFor()
