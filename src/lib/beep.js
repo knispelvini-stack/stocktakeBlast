@@ -16,6 +16,12 @@ function tone(freq, ms, at = 0) {
 }
 
 export function beep(kind, enabled = true) {
+  // Phones: a buzz for anything that needs a look (a warehouse is noisy).
+  try {
+    if (kind !== 'ok') navigator.vibrate?.(kind === 'error' ? [180, 80, 180] : 120)
+  } catch {
+    /* no vibration */
+  }
   if (!enabled) return
   try {
     if (kind === 'ok') tone(1400, 90)

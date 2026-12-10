@@ -363,6 +363,23 @@ test('stocktakes deleted on the server disappear from the device (with their sca
   assert.equal((await db.getAllFromIndex('scans', 'session', sid)).length, 0, 'its scans are gone too')
 })
 
+test('a remove refused by the server (stocktake closed) counts the scan again', async () => {
+  const { engine, server } = await setup()
+  const sid = await engine.createSession({ orgId: ORG, name: 'S' })
+  const a = await engine.recordScan({ orgId: ORG, sessionId: sid, code: 'AAAA1111' })
+  await engine.flush()
+  await engine.unscan({ orgId: ORG, sessionId: sid, scanId: a.client_id })
+  assert.equal((await engine.sessionSummary(ORG, sid)).matched, 0)
+  const orig = server.rpc
+  server.rpc = async (n, args) =>
+    n === 'sync_events'
+      ? { data: args.p_events.map(e => ({ client_id: e.client_id, result: 'session_closed' })), error: null, status: 200 }
+      : orig(n, args)
+  await engine.flush()
+  assert.equal((await engine.sessionSummary(ORG, sid)).matched, 1, 'counted again')
+  assert.equal((await engine.listAttention(ORG)).length, 1, 'and flagged')
+})
+
 test('scan into a closed session is refused locally', async () => {
   const { engine } = await setup()
   const sid = await engine.createSession({ orgId: ORG, name: 'x' })

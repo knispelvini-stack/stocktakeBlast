@@ -5,6 +5,7 @@ import { ScanInput, ScanFlash, ScanFeed, makeEntry } from './ScanParts.jsx'
 import Icon from './ui/Icon.jsx'
 import { PageHeader, Section, Stat, EmptyState, Modal, useUI } from './ui/ui.jsx'
 import { DamageModal, useUnitActions } from './UnitActions.jsx'
+import LoadSheet from './LoadSheet.jsx'
 
 const STATUS_LABEL = { in_stock: 'in stock', out: 'out', lost: 'lost', retired: 'retired' }
 
@@ -32,18 +33,41 @@ function entryFor(r, direction, vehicle) {
   }
 }
 
-export default function MoveScreen({ engine, orgId, settings, scanReturns = true }) {
+// The load in progress (direction, vehicle, reference) survives switching tabs
+// or reloading: before, a driver who glanced at the Overview came back to
+// "No vehicle" and the next scans were recorded without the van. Kept per
+// device for 12 hours.
+const LOAD_TTL = 12 * 3600_000
+function readLoad(orgId) {
+  try {
+    const s = JSON.parse(localStorage.getItem(`stb.load:${orgId}`) || 'null')
+    return s && Date.now() - s.at < LOAD_TTL ? s : null
+  } catch {
+    return null
+  }
+}
+function writeLoad(orgId, s) {
+  try {
+    localStorage.setItem(`stb.load:${orgId}`, JSON.stringify({ ...s, at: Date.now() }))
+  } catch {
+    /* private mode: just not remembered */
+  }
+}
+
+export default function MoveScreen({ engine, orgId, settings, scanReturns = true, orgName = '' }) {
   const sync = useSyncExternalStore(engine.subscribe, engine.getState)
   const ui = useUI()
   const [moving, setMoving] = useState(null) // entry whose van is being changed
   const [damaging, setDamaging] = useState(null) // entry being reported damaged
+  const [sheet, setSheet] = useState(null) // { units, title } → printable load sheet
   const unitActions = useUnitActions({ engine, orgId })
-  const [direction, setDirection] = useState('out')
-  const [reference, setReference] = useState('')
+  const saved = readLoad(orgId)
+  const [direction, setDirection] = useState(saved?.direction === 'in' ? 'in' : 'out')
+  const [reference, setReference] = useState(saved?.reference ?? '')
   const [feed, setFeed] = useState([])
   const [counts, setCounts] = useState({ ok: 0, problems: 0 })
   const [vehicles, setVehicles] = useState([])
-  const [vehicleId, setVehicleId] = useState('')
+  const [vehicleId, setVehicleId] = useState(saved?.vehicleId ?? '')
   const [units, setUnits] = useState([])
 
   // Vehicles + units come from the local cache, so van labels scan offline too.
@@ -52,6 +76,11 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
     engine.listUnits(orgId).then(setUnits)
   }, [engine, orgId, sync.version])
   const vehicle = vehicles.find(v => v.id === vehicleId)
+  useEffect(() => writeLoad(orgId, { direction, vehicleId, reference }), [orgId, direction, vehicleId, reference])
+  // A remembered van that was deactivated (or never synced here) is dropped.
+  useEffect(() => {
+    if (vehicleId && vehicles.length && !vehicles.some(v => v.id === vehicleId && v.active)) setVehicleId('')
+  }, [vehicles, vehicleId])
 
   // When the server's answer differs from what we showed, update that line.
   useEffect(
@@ -194,7 +223,7 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
       </>
     ) : null
 
-  useScanner(handleScan, { ...settings, enabled: !damaging && !moving })
+  useScanner(handleScan, { ...settings, enabled: !damaging && !moving && !sheet })
 
   // Suggest references already in use (e.g. "Van 2") — works offline.
   const [refs, setRefs] = useState([])
@@ -206,6 +235,9 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
     setDirection(d)
     e.currentTarget.blur()
   }
+
+  if (sheet && vehicle)
+    return <LoadSheet vehicle={vehicle} units={sheet.units} title={sheet.title} orgName={orgName} onClose={() => setSheet(null)} />
 
   return (
     <>
@@ -262,12 +294,31 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
             </datalist>
           </label>
 
-          <ScanFlash entry={feed[0]} idle={direction === 'out' ? 'Ready to check OUT' : 'Ready to check IN'} />
+          <ScanFlash
+            entry={feed[0]}
+            idle={
+              direction === 'out'
+                ? vehicle
+                  ? `Ready to load ${vehicle.name}`
+                  : 'Ready to check OUT'
+                : vehicle
+                  ? `Ready to unload ${vehicle.name}`
+                  : 'Ready to check IN'
+            }
+          />
           <ScanInput onScan={handleScan} />
         </div>
 
         <div className="stack">
-        {vehicle && <VehicleLoad vehicle={vehicle} units={units} direction={direction} todayOnly={!scanReturns} />}
+        {vehicle && (
+          <VehicleLoad
+            vehicle={vehicle}
+            units={units}
+            direction={direction}
+            todayOnly={!scanReturns}
+            onSheet={(list, title) => setSheet({ units: list, title })}
+          />
+        )}
         <Section flush title="This session" description="Scans on this device since you opened this screen">
           <div className="session-stats" style={{ padding: '16px 16px 0' }}>
             <Stat label="Moved" value={counts.ok} tone={counts.ok ? 'ok' : ''} />
@@ -320,7 +371,7 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
 // Unloading: what still has to come back off it.
 // When returns aren't scanned, "out" never ends until the stocktake, so only
 // today's loads are shown.
-function VehicleLoad({ vehicle, units, direction, todayOnly }) {
+function VehicleLoad({ vehicle, units, direction, todayOnly, onSheet }) {
   const today = new Date().toDateString()
   const on = units
     .filter(u => u.status === 'out' && u.vehicle_id === vehicle.id)
@@ -335,6 +386,20 @@ function VehicleLoad({ vehicle, units, direction, todayOnly }) {
           <Icon name="truck" />{' '}
           {todayOnly ? `Loaded on ${vehicle.name} today` : direction === 'out' ? `On ${vehicle.name} now` : `Still out with ${vehicle.name}`} ({on.length})
         </span>
+      }
+      actions={
+        on.length > 0 && (
+          <button
+            className="ghost btn-sm"
+            data-testid="open-load-sheet"
+            onClick={e => {
+              e.currentTarget.blur()
+              onSheet(on, todayOnly ? 'Loaded today' : 'On board')
+            }}
+          >
+            <Icon name="printer" size={14} /> Load sheet
+          </button>
+        )
       }
       description={
         todayOnly

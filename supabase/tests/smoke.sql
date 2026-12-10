@@ -520,6 +520,7 @@ reset role;
 set role anon;
 select pg_temp.check(pg_temp.fails('select sync_events(''[]''::jsonb)'), 'anon cannot sync');
 select pg_temp.check(pg_temp.fails('select my_orgs()'), 'anon cannot my_orgs');
+select pg_temp.check(ping() is not null, 'anon can ping (keep-alive), nothing else');
 select pg_temp.check(pg_temp.fails('select 1 from units limit 1'), 'anon has no table access');
 reset role;
 \echo ALL CHECKS PASSED

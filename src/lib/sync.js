@@ -401,6 +401,13 @@ export function createSyncEngine({
           result: res.result === 'session_closed' || res.result === 'error' ? 'rejected' : res.result,
           pending: false,
         })
+      } else if (ev.kind === 'unscan') {
+        // Refused (stocktake closed, error): the scan still counts on the server,
+        // so it must count here too. 'already' = it was voided already.
+        if (res.result !== 'ok' && res.result !== 'already') {
+          const scan = await tx.objectStore('scans').get(ev.scan_id)
+          if (scan) await tx.objectStore('scans').put({ ...scan, voided: false })
+        }
       } else if (ev.kind === 'session') {
         const s = await tx.objectStore('sessions').get(ev.client_id)
         if (s) await tx.objectStore('sessions').put({ ...s, pending: res.result !== 'ok' })

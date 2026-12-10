@@ -48,4 +48,6 @@ read by keyboard-wedge (HID) USB/Bluetooth scanners. See README.md for the full 
   (`undoMove` in sync.js; unsynced scans are just removed from the outbox).
 - Prefer migrations Supabase won't flag as destructive (avoid `DROP`): add a new function instead of
   changing a signature, `alter policy` instead of dropping one.
+- `anon` executes nothing except `ping()` (returns `now()`, used by the daily keep-alive cron in
+  `api/keepalive.js` + `vercel.json` → `crons`). Don't add others.
 - After clicking buttons on scan screens, blur them, so a scanner's Enter can't re-trigger them.

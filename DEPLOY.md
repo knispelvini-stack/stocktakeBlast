@@ -20,6 +20,7 @@ Supabase to tell Auth the production URL.
    - `supabase/migrations/20261124000000_operations.sql`
    - `supabase/migrations/20261125000000_no_return_mode.sql`
    - `supabase/migrations/20261126000000_banner_size_code.sql`
+   - `supabase/migrations/20261210000000_keepalive.sql`
 
    Or with the CLI: `supabase link --project-ref <ref>` then `supabase db push`.
 4. **Project Settings → API**: copy the **Project URL** and the **anon / publishable** key.
@@ -88,3 +89,16 @@ password reset, since it sends to members of your Supabase organisation. Add cus
   schedule `pg_dump` exports.
 - **Free plan pauses** projects after a week without activity. A paying customer's warehouse
   can't hit a paused database.
+
+## Keep-alive (free plan)
+
+Supabase's free plan **pauses a project after about a week without activity** — the app then stops
+working for everyone (it happened in December 2026). `vercel.json` schedules a daily Vercel cron that
+calls `/api/keepalive`, which calls `public.ping()` with the anon key (it only returns the time).
+It needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel project's environment (the
+same ones the build uses).
+
+This only prevents the inactivity pause. The free plan also has **no backups you can restore**; for
+real company data, upgrade the project to **Pro** (daily backups, never paused) — then the cron is
+harmless and can stay. If the project is paused anyway: Supabase dashboard → project → **Restore**
+(the free plan allows 2 active projects; pause another one first if needed).

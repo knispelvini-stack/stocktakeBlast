@@ -243,7 +243,7 @@ export default function App() {
   return (
     <Shell engine={engine} orgName={current?.name} active={active} go={go} signOut={signOut} who={who}>
       {active === 'overview' && <OverviewScreen engine={engine} orgId={orgId} go={go} onShowHistory={showHistory} overdueDays={current?.overdue_days ?? 3} scanReturns={current?.scan_returns ?? true} />}
-      {active === 'move' && <MoveScreen engine={engine} orgId={orgId} settings={settings} scanReturns={current?.scan_returns ?? true} />}
+      {active === 'move' && <MoveScreen engine={engine} orgId={orgId} settings={settings} scanReturns={current?.scan_returns ?? true} orgName={current?.name ?? ''} />}
       {active === 'count' && <CountScreen engine={engine} orgId={orgId} settings={settings} scanReturns={current?.scan_returns ?? true} />}
       {active === 'activity' && (
         <HistoryScreen engine={engine} orgId={orgId} settings={settings} initialCode={historyCode} />

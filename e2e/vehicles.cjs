@@ -52,7 +52,7 @@ async function scan(page, code) {
 
   // ── load: scan the van label, then items (one of them offline)
   await page.click('[data-nav="move"]')
-  await page.waitForSelector('text=Ready to check OUT')
+  await page.waitForSelector('text=/Ready to (check OUT|load)/')
   await scan(page, 'VEH-01')
   await flash.filter({ hasText: 'Loading Van 2' }).waitFor()
   assert.equal(await page.locator('[data-testid="move-vehicle"]').inputValue(), veh.id, 'van selected by its label')
@@ -66,6 +66,28 @@ async function scan(page, code) {
   await page.locator('h2:has-text("On Van 2 now (3)")').waitFor()
   await page.screenshot({ path: `${OUT}/vehicles-1-loading.png`, fullPage: true })
   step(`scanned VEH-01 → “Loading Van 2”; 3 items on board (the 3rd while offline), list updates instantly`)
+
+  // the load in progress survives switching tabs (was reset to "No vehicle")
+  await page.fill('input[placeholder="e.g. Job 1043 · Smith party"]', 'Job 77')
+  await page.click('[data-nav="overview"]')
+  await page.click('[data-nav="move"]')
+  await page.waitForFunction(id => document.querySelector('[data-testid="move-vehicle"]')?.value === id, veh.id, { timeout: 5000 })
+  assert.equal(await page.inputValue('input[placeholder="e.g. Job 1043 · Smith party"]'), 'Job 77', 'reference kept')
+  await page.locator('.flash-title:has-text("Ready to load Van 2")').waitFor()
+  await page.fill('input[placeholder="e.g. Job 1043 · Smith party"]', '')
+  step('switching to Overview and back keeps Van 2 and the reference (“Ready to load Van 2”)')
+
+  // printable load sheet for the driver
+  await page.click('[data-testid="open-load-sheet"]')
+  const sheet = page.locator('[data-testid="load-sheet"]')
+  await sheet.waitFor()
+  const txt = await sheet.textContent()
+  for (const c of items) assert.ok(txt.includes(c), `load sheet lists ${c}`)
+  assert.ok(txt.includes('Van 2') && txt.includes('ABC123'), 'van name + plate')
+  await page.screenshot({ path: `${OUT}/vehicles-load-sheet.png`, fullPage: true })
+  await page.click('button.breadcrumb')
+  await page.waitForSelector('[data-testid="vehicle-load"]')
+  step('“Load sheet” lists the 3 items on Van 2 with tick boxes, ready to print')
 
   await ctx.setOffline(false)
   await page.locator('.sidebar .sync-main').filter({ hasText: 'Synced' }).waitFor({ timeout: 20000 })
