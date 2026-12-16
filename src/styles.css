@@ -242,6 +242,27 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .table .num { text-align: right; }
 .table tr.clickable:hover td { background: var(--surface-2); }
 .table td.primary-cell { font-weight: 600; color: var(--text); }
+/* Inventory groups (Banners 4x5, Castles…): a header row per group, products indented under it */
+.table tbody + tbody tr.group-row td { border-top: 1px solid var(--border-strong); }
+.group-row td { background: var(--surface-2); padding-top: 11px; padding-bottom: 11px; }
+.group-row:hover td { background: #eceef0; }
+.group-name { display: inline-flex; align-items: center; gap: 8px; }
+.group-name .muted { font-weight: 400; }
+.group-name .nowrap { white-space: nowrap; }
+.group-count { margin-left: 8px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .group-count { display: block; margin-left: 0; }
+  .product-row td.primary-cell { padding-left: 28px; }
+  .panel-head:has(.inventory-tools) { flex-wrap: wrap; }
+  .panel-actions:has(.inventory-tools) { width: 100%; }
+  .inventory-tools { width: 100%; justify-content: flex-start; }
+  .inventory-tools .input-icon { width: 100% !important; }
+}
+.product-row td { padding-top: 9px; padding-bottom: 9px; }
+.product-row .mono { white-space: nowrap; }
+.product-row td.primary-cell { padding-left: 44px; }
+.inventory-tools { gap: 16px; flex-wrap: wrap; justify-content: flex-end; }
+.inventory-tools label.check { white-space: nowrap; }
 .panel > .table-wrap:first-child .table, .panel.flush .table { border-radius: 0; }
 .stock-bar { display: flex; height: 8px; border-radius: 2px; overflow: hidden; background: var(--border); min-width: 90px; }
 .stock-bar span { display: block; height: 100%; }
