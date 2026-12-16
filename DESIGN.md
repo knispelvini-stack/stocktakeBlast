@@ -34,9 +34,12 @@ safety vest or a depot sign.
 
 ### Type
 
-- **Barlow** (body, 400/500/600) and **Barlow Semi Condensed** (headings, numbers, nav, buttons,
-  the scan sign; 600/700). One family; the condensed cut carries the signage voice. Barlow was
-  drawn from California highway signs — it is the subject's own lettering.
+- **Barlow** for everything people read and click: body, navigation, buttons, section headings
+  (400/500/600). **Barlow Semi Condensed 600** only for page titles, the big numbers and the scan
+  sign. One family; Barlow was drawn from California highway signs — the subject's own lettering.
+- **Restraint (Dec 2026 feedback: "too aggressive, everything bold"):** no 700 weights outside the
+  scan sign's moment; condensed type is an accent, not the default. If a screen starts to shout,
+  drop a weight before adding anything.
 - **JetBrains Mono** only for item codes (`BAN-PAW45-01`): people read them character by character
   and must not confuse 0/O, 1/I. Never for labels or decoration.
 - Scale: 15px body (read in a shed), 13px small, 18px section heads, 28px page titles, 34–52px scan
