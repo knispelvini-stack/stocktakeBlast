@@ -41,7 +41,7 @@
   --radius-sm: 5px;
   --control: 42px;
   --shadow-lg: 0 18px 40px -12px rgba(30, 35, 39, 0.35);
-  --focus: 0 0 0 3px rgba(255, 106, 19, 0.45);
+  --focus: 0 0 0 3px rgba(30, 35, 39, 0.16); /* quiet ring; the border turns asphalt */
   --sans: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --cond: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
@@ -55,6 +55,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); }
 h1, h2, h3 { margin: 0; color: var(--text); font-family: var(--sans); }
 /* the condensed cut is kept for page titles, big numbers and the scan sign only */
@@ -165,8 +166,14 @@ code, .mono { font-family: var(--mono); font-size: 0.88em; font-weight: 500; }
 .empty .primary, .empty .secondary { margin-top: 6px; }
 
 /* ═══════════════════════════════ controls ═══════════════════════════════ */
-label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-2); }
-label.check { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; font-size: 15px; color: var(--text); }
+/* Labels are blocks: the label text and an "optional" hint share one line, the field goes below.
+   (A flex column put each hint on its own line and pushed some fields lower than their neighbours.) */
+label { display: block; font-size: 14px; font-weight: 600; color: var(--text-2); }
+label > input, label > select, label > textarea, label > .input-icon, label > .size-row, label > div { display: block; margin-top: 6px; }
+label > .size-row { display: flex; }
+label > .hint { margin-left: 4px; }
+label > input ~ .hint, label > select ~ .hint, label > textarea ~ .hint, label > div ~ .hint, label > .size-row ~ .hint { display: block; margin: 6px 0 0; }
+label.check { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; font-size: 15px; color: var(--text); }
 label.check input { margin-top: 3px; }
 .hint { font-size: 13px; color: var(--text-3); font-weight: 400; }
 input, select, textarea {
@@ -186,8 +193,10 @@ button {
   border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   white-space: nowrap; transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
-button:focus-visible, a:focus-visible { outline: none; box-shadow: var(--focus); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--asphalt); outline-offset: 2px; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* a disabled hi-vis button turned peach; show it as plainly unavailable instead */
+.primary:disabled, .danger:disabled { opacity: 1; background: var(--surface-2); color: #9aa2a9; border-color: var(--border); }
 /* primary = hi-vis fill, asphalt lettering (like a depot sign) */
 .primary { background: var(--hivis); color: var(--asphalt); }
 .primary:hover:not(:disabled) { background: var(--hivis-deep); }
@@ -294,7 +303,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .load-van-text { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .load-van-name { font-size: 18px; font-weight: 600; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .load-van-sub { font-size: 14px; color: var(--text-3); }
-.load-van select { width: auto; max-width: 240px; flex: none; }
+/* the van picker is a quiet control inside the bar, not a second button */
+.load-van select { width: auto; max-width: 220px; flex: none; min-height: 40px; background-color: var(--surface-2); border-color: transparent; font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+.load-van select:hover { border-color: var(--border-strong); }
+.load-van select:focus { background-color: var(--paper); }
 .load-context label { font-size: 13.5px; }
 
 /* the scan sign — the one loud thing in the app */
