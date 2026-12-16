@@ -67,6 +67,7 @@ export default function App() {
   const [orgId, setOrgId] = useState(null)
   const [tab, setTab] = useState(null) // null = default for this user
   const [historyCode, setHistoryCode] = useState('')
+  const [unitCode, setUnitCode] = useState('') // unit to open when Inventory mounts
   const [settings, setSettings] = useState(loadSettings)
   const [pinBusy, setPinBusy] = useState(false) // keep the PIN screen mounted while joining
 
@@ -235,6 +236,11 @@ export default function App() {
     setHistoryCode(code)
     setTab('activity')
   }
+  // A code clicked in Activity opens that unit in Inventory (highlighted, with Manage).
+  const showUnit = code => {
+    setUnitCode(code)
+    setTab('inventory')
+  }
   const who = {
     name: isAnon ? current?.display_name || 'This device' : session.user.email,
     role: isOwner ? 'Owner' : 'Staff device',
@@ -246,9 +252,17 @@ export default function App() {
       {active === 'move' && <MoveScreen engine={engine} orgId={orgId} settings={settings} scanReturns={current?.scan_returns ?? true} orgName={current?.name ?? ''} />}
       {active === 'count' && <CountScreen engine={engine} orgId={orgId} settings={settings} scanReturns={current?.scan_returns ?? true} />}
       {active === 'activity' && (
-        <HistoryScreen engine={engine} orgId={orgId} settings={settings} initialCode={historyCode} />
+        <HistoryScreen engine={engine} orgId={orgId} settings={settings} initialCode={historyCode} onShowUnit={showUnit} />
       )}
-      {active === 'inventory' && <ProductsScreen engine={engine} orgId={orgId} onShowHistory={showHistory} settings={settings} isOwner={isOwner} />}
+      {active === 'inventory' && <ProductsScreen
+          engine={engine}
+          orgId={orgId}
+          onShowHistory={showHistory}
+          settings={settings}
+          isOwner={isOwner}
+          openCode={unitCode}
+          onOpened={() => setUnitCode('')}
+        />}
       {active === 'settings' && (
         <SettingsScreen
           engine={engine}
