@@ -36,6 +36,8 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
   const [pending, setPending] = useState([])
   const [attention, setAttention] = useState([])
   const [vehicles, setVehicles] = useState([])
+  const [openBatches, setOpenBatches] = useState([])
+  const [allAttention, setAllAttention] = useState(false)
   useEffect(() => {
     engine.listVehicles(orgId).then(setVehicles)
   }, [engine, orgId, sync.version])
@@ -136,6 +138,52 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
   )
 
   const hasFilters = Object.values(filters).some(v => String(v).trim())
+  // A stocktake close or a full van load writes dozens of movements at once. Fold such runs
+  // into one row ("38 returned · count: Stocktake 22/11") that opens on click.
+  const items = rows ? batchRows(rows, vName, !!filters.code.trim()) : []
+
+  async function dismissAll() {
+    const ok = await ui.confirm({
+      title: `Dismiss all ${attention.length} warnings?`,
+      body: 'They only disappear from this device. The movements themselves are not changed.',
+      confirmLabel: 'Dismiss all',
+    })
+    if (!ok) return
+    for (const a of attention) await engine.dismissAttention(a.id)
+  }
+  const renderRow = (r, nested) => (
+                    <tr key={r.id} className={(nested ? 'batch-child ' : '') + (!r.applied ? 'late-row' : r.undone ? 'row-undone' : '')}>
+                      <td className="muted">{formatDateTime(r.scanned_at)}</td>
+                      <td>
+                        <button
+                          className="link mono"
+                          title="Open this unit in Inventory"
+                          onClick={() => onShowUnit?.(r.code)}
+                          data-testid="activity-code"
+                        >
+                          {r.code}
+                        </button>{' '}
+                        <span className="muted small">{r.product}</span>
+                      </td>
+                      <td>
+                        <Dir d={r.direction} />
+                        {!r.applied && (
+                          <span title={RESULT_TEXT.late}>
+                            <Badge tone="error">not applied</Badge>
+                          </span>
+                        )}
+                        {r.applied && r.corrects_id && <Badge tone="neutral">undo</Badge>}
+                        {r.applied && r.undone && (
+                          <span title="This scan was undone by the device that made it">
+                            <Badge tone="warn">undone</Badge>
+                          </span>
+                        )}
+                      </td>
+                      <td><Where name={vName(r)} reference={r.reference} /></td>
+                      <td className="muted small">{r.user_label ?? r.user_email ?? ''}</td>
+                    </tr>
+  )
+  const attentionShown = allAttention ? attention : attention.slice(0, 3)
 
   return (
     <>
@@ -158,9 +206,16 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
             </span>
           }
           description="Saved on a device while offline; when they synced, the server decided differently than the screen showed."
+          actions={
+            attention.length > 1 && (
+              <button className="secondary btn-sm" onClick={dismissAll} data-testid="dismiss-all">
+                Dismiss all
+              </button>
+            )
+          }
         >
           <ul className="att-list">
-            {attention.map(a => (
+            {attentionShown.map(a => (
               <li key={a.id}>
                 <div>
                   <code>{a.code ?? '—'}</code> {a.product && <strong>{a.product}</strong>}{' '}
@@ -186,6 +241,11 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
               </li>
             ))}
           </ul>
+          {attention.length > 3 && (
+            <button className="list-more" onClick={() => setAllAttention(v => !v)}>
+              {allAttention ? 'Show fewer' : `Show all ${attention.length}`}
+            </button>
+          )}
         </Section>
       )}
 
@@ -295,38 +355,22 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
                     </td>
                   </tr>
                 ) : (
-                  rows.map(r => (
-                    <tr key={r.id} className={!r.applied ? 'late-row' : r.undone ? 'row-undone' : ''}>
-                      <td className="muted">{formatDateTime(r.scanned_at)}</td>
-                      <td>
-                        <button
-                          className="link mono"
-                          title="Open this unit in Inventory"
-                          onClick={() => onShowUnit?.(r.code)}
-                          data-testid="activity-code"
-                        >
-                          {r.code}
-                        </button>{' '}
-                        <span className="muted small">{r.product}</span>
-                      </td>
-                      <td>
-                        <Dir d={r.direction} />
-                        {!r.applied && (
-                          <span title={RESULT_TEXT.late}>
-                            <Badge tone="error">not applied</Badge>
-                          </span>
-                        )}
-                        {r.applied && r.corrects_id && <Badge tone="neutral">undo</Badge>}
-                        {r.applied && r.undone && (
-                          <span title="This scan was undone by the device that made it">
-                            <Badge tone="warn">undone</Badge>
-                          </span>
-                        )}
-                      </td>
-                      <td><Where name={vName(r)} reference={r.reference} /></td>
-                      <td className="muted small">{r.user_label ?? r.user_email ?? ''}</td>
-                    </tr>
-                  ))
+                  items.map(it =>
+                    it.batch ? (
+                      <BatchRows
+                        key={it.key}
+                        batch={it}
+                        open={openBatches.includes(it.key)}
+                        onToggle={() =>
+                          setOpenBatches(o => (o.includes(it.key) ? o.filter(k => k !== it.key) : [...o, it.key]))
+                        }
+                        renderRow={r => renderRow(r, true)}
+                        where={<Where name={vName(it.rows[0])} reference={it.rows[0].reference} />}
+                      />
+                    ) : (
+                      renderRow(it, false)
+                    ),
+                  )
                 )}
               </tbody>
             </table>
@@ -362,5 +406,72 @@ function Where({ name, reference }) {
       )}
       {reference && <span className="muted">{reference}</span>}
     </span>
+  )
+}
+
+const BATCH_MIN = 5
+const BATCH_GAP_MS = 15 * 60 * 1000
+
+// Consecutive applied movements with the same direction, van/job and person, each within
+// 15 minutes of the previous one, become one batch. Unusual rows (late, undo, undone) stay single.
+function batchRows(rows, vName, filteredByCode) {
+  if (filteredByCode) return rows
+  const out = []
+  let run = []
+  const plain = r => r.applied && !r.corrects_id && !r.undone
+  const same = (a, b) =>
+    a.direction === b.direction &&
+    (a.reference ?? '') === (b.reference ?? '') &&
+    vName(a) === vName(b) &&
+    (a.user_label ?? a.user_email) === (b.user_label ?? b.user_email) &&
+    Math.abs(new Date(a.scanned_at) - new Date(b.scanned_at)) <= BATCH_GAP_MS
+  const flush = () => {
+    if (run.length >= BATCH_MIN) out.push({ batch: true, key: `b:${run[0].id}`, rows: run })
+    else out.push(...run)
+    run = []
+  }
+  for (const r of rows) {
+    if (plain(r) && run.length && same(run[run.length - 1], r)) run.push(r)
+    else {
+      flush()
+      if (plain(r)) run = [r]
+      else out.push(r)
+    }
+  }
+  flush()
+  return out
+}
+
+function BatchRows({ batch, open, onToggle, renderRow, where }) {
+  const first = batch.rows[0]
+  const last = batch.rows[batch.rows.length - 1]
+  const n = batch.rows.length
+  const verb = first.direction === 'out' ? 'loaded' : 'returned'
+  const products = [...new Set(batch.rows.map(r => r.product).filter(Boolean))]
+  return (
+    <>
+      <tr className="batch-row clickable" onClick={onToggle} aria-expanded={open} data-testid="activity-batch">
+        <td className="muted">{formatDateTime(first.scanned_at)}</td>
+        <td>
+          <span className="batch-title">
+            <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
+            <strong>
+              {n} units {verb}
+            </strong>
+          </span>
+          <div className="muted small batch-products">
+            {products.slice(0, 3).join(', ')}
+            {products.length > 3 ? ` and ${products.length - 3} more` : ''}
+            {formatDateTime(first.scanned_at) !== formatDateTime(last.scanned_at) && ` · since ${formatDateTime(last.scanned_at)}`}
+          </div>
+        </td>
+        <td>
+          <Dir d={first.direction} />
+        </td>
+        <td>{where}</td>
+        <td className="muted small">{first.user_label ?? first.user_email ?? ''}</td>
+      </tr>
+      {open && batch.rows.map(renderRow)}
+    </>
   )
 }
