@@ -4,7 +4,7 @@ import { useScanner } from '../lib/useScanner.js'
 import Icon from './ui/Icon.jsx'
 import { PageHeader, Section, EmptyState, Badge, useUI, formatDateTime } from './ui/ui.jsx'
 
-const PAGE = 100
+const PAGE = 50 // a screenful or two; "Load more" for the rest
 const RESULT_TEXT = {
   late: 'Not applied — a newer scan of this unit already existed',
   already: 'Server said the unit was already in that state (another device got there first)',

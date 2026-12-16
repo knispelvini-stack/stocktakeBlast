@@ -14,6 +14,8 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
   const [highlight, setHighlight] = useState(null) // unit code to point at in the product
   const [importing, setImporting] = useState(false)
   const [localUnits, setLocalUnits] = useState([])
+  const [onlyProblems, setOnlyProblems] = useState(false)
+  const [openGroups, setOpenGroups] = useState(readOpenGroups)
   const [products, setProducts] = useState(null)
   const [offline, setOffline] = useState(false)
   const [selected, setSelected] = useState(null)
@@ -23,7 +25,7 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
 
   const load = useCallback(async () => {
     const [{ data: prods, error }, { data: stock }] = await Promise.all([
-      supabase.from('products').select('id, name, sku, category, code_stem, code_digits, theme_id, size').eq('org_id', orgId).order('name'),
+      supabase.from('products').select('id, name, sku, category, code_stem, code_digits, theme_id, size, size_code').eq('org_id', orgId).order('name'),
       supabase.from('product_stock').select('*').eq('org_id', orgId),
     ])
     if (error) {
@@ -108,9 +110,27 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
     }),
     { units: 0, in_stock: 0, out: 0, lost: 0 },
   )
-  const shown = (products ?? []).filter(p =>
-    `${p.name} ${p.sku ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()),
+  const shown = (products ?? []).filter(
+    p =>
+      `${p.name} ${p.sku ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()) &&
+      (!onlyProblems || Number(p.stock.lost) > 0 || Number(p.stock.damaged) > 0),
   )
+  // Products grouped by type and size (how the warehouse thinks: banners 4x5, combos C4…).
+  // Groups start closed once the list is long; searching or filtering opens the ones with matches.
+  const groups = groupProducts(shown)
+  const longList = (products ?? []).length > 20
+  const forcedOpen = query.trim() !== '' || onlyProblems
+  const isOpen = key => forcedOpen || (openGroups ? openGroups.includes(key) : !longList)
+  function toggleGroup(key) {
+    const cur = openGroups ?? (longList ? [] : groups.map(g => g.key))
+    const next = cur.includes(key) ? cur.filter(k => k !== key) : [...cur, key]
+    setOpenGroups(next)
+    try {
+      localStorage.setItem('stb.inventoryGroups', JSON.stringify(next))
+    } catch {
+      /* not remembered */
+    }
+  }
   const q = query.trim().toUpperCase()
   const unitHits = q.length >= 2 ? localUnits.filter(u => u.code.includes(q)).sort((a, b) => a.code.localeCompare(b.code)) : []
 
@@ -190,9 +210,15 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
             flush
             title="Products"
             actions={
-              <div className="input-icon" style={{ width: 240, maxWidth: '100%' }}>
-                <Icon name="search" size={16} />
-                <input placeholder="Search name, SKU or code — or scan" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search products" />
+              <div className="row inventory-tools">
+                <label className="check small">
+                  <input type="checkbox" checked={onlyProblems} onChange={e => setOnlyProblems(e.target.checked)} data-testid="only-problems" />
+                  <span>Only lost or damaged</span>
+                </label>
+                <div className="input-icon" style={{ width: 240, maxWidth: '100%' }}>
+                  <Icon name="search" size={16} />
+                  <input placeholder="Search name, SKU or code — or scan" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search products" />
+                </div>
               </div>
             }
           >
@@ -200,7 +226,7 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
               <p className="muted small" style={{ padding: '14px 20px' }}>No product names match — see the units above.</p>
             ) : shown.length === 0 ? (
               <EmptyState icon="search" title="No matches">
-                Nothing matches “{query}”.
+                {onlyProblems && !query.trim() ? 'Nothing is lost or damaged.' : `Nothing matches “${query}”.`}
               </EmptyState>
             ) : (
               <div className="table-wrap">
@@ -216,43 +242,41 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
                       <th aria-label="Open" />
                     </tr>
                   </thead>
-                  <tbody>
-                    {shown.map(p => {
-                      const t = Number(p.stock.total) || 1
-                      return (
-                        <tr key={p.id} className="clickable" onClick={() => setSelected(p.id)}>
+                  {groups.map(g => {
+                    const open = isOpen(g.key)
+                    const gt = g.totals.total || 1
+                    return (
+                      <tbody key={g.key}>
+                        <tr
+                          className="group-row clickable"
+                          onClick={() => toggleGroup(g.key)}
+                          aria-expanded={open}
+                          data-group={g.label}
+                        >
                           <td className="primary-cell">
-                            {p.name}
-                            {Number(p.stock.damaged) > 0 && (
-                              <>
-                                {' '}
-                                <Badge tone="error">{p.stock.damaged} damaged</Badge>
-                              </>
-                            )}
-                            {(p.code_stem || p.sku) && (
-                              <div className="muted small mono">
-                                {p.code_stem ? `${p.code_stem}-${'0'.repeat(p.code_digits - 1)}1` : p.category === 'BLO' ? 'codes by hand' : p.sku}
-                              </div>
-                            )}
+                            <span className="group-name">
+                              <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
+                              <span>
+                                <span className="nowrap">{g.label}</span>
+                                <span className="muted small group-count">
+                                  {g.items.length} product{g.items.length === 1 ? '' : 's'}
+                                </span>
+                              </span>
+                            </span>
                           </td>
                           <td className="hide-sm">
-                            <div className="stock-bar" title={`${p.stock.in_stock} in · ${p.stock.out} out · ${p.stock.lost} lost`}>
-                              <span className="s-in" style={{ width: `${(p.stock.in_stock / t) * 100}%` }} />
-                              <span className="s-out" style={{ width: `${(p.stock.out / t) * 100}%` }} />
-                              <span className="s-lost" style={{ width: `${(p.stock.lost / t) * 100}%` }} />
-                            </div>
+                            <StockBar s={g.totals} t={gt} />
                           </td>
-                          <td className="num">{p.stock.in_stock}</td>
-                          <td className="num">{p.stock.out}</td>
-                          <td className={`num ${p.stock.lost ? 'error-text' : ''}`}>{p.stock.lost}</td>
-                          <td className="num hide-sm">{p.stock.total}</td>
-                          <td className="num muted">
-                            <Icon name="chevronRight" size={16} />
-                          </td>
+                          <td className="num">{g.totals.in_stock}</td>
+                          <td className="num">{g.totals.out}</td>
+                          <td className={`num ${g.totals.lost ? 'error-text' : ''}`}>{g.totals.lost}</td>
+                          <td className="num hide-sm">{g.totals.total}</td>
+                          <td />
                         </tr>
-                      )
-                    })}
-                  </tbody>
+                        {open && g.items.map(p => <ProductRow key={p.id} p={p} onOpen={() => setSelected(p.id)} />)}
+                      </tbody>
+                    )
+                  })}
                 </table>
               </div>
             )}
@@ -631,5 +655,80 @@ function EditProductModal({ product, onClose, onSaved }) {
         </label>
       </form>
     </Modal>
+  )
+}
+
+function readOpenGroups() {
+  try {
+    return JSON.parse(localStorage.getItem('stb.inventoryGroups') || 'null')
+  } catch {
+    return null
+  }
+}
+
+const sizeLabel = size => (size === '45x6' ? '4.5x6' : size)
+
+function groupOf(p) {
+  if (p.category === 'BAN') {
+    const label = p.size_code ? `Banners ${p.size_code}` : `Banners ${sizeLabel(p.size) || ''}`.trim()
+    return { key: `BAN:${p.size_code || p.size || ''}`, label, order: 0 }
+  }
+  if (p.category === 'CAS') return { key: 'CAS', label: 'Castles', order: 1 }
+  if (p.category === 'BLO') return { key: 'BLO', label: 'Blowers', order: 2 }
+  return { key: 'OTHER', label: 'Other', order: 3 }
+}
+
+function groupProducts(list) {
+  const map = new Map()
+  for (const p of list) {
+    const g = groupOf(p)
+    if (!map.has(g.key)) map.set(g.key, { ...g, items: [], totals: { in_stock: 0, out: 0, lost: 0, total: 0 } })
+    const e = map.get(g.key)
+    e.items.push(p)
+    for (const k of ['in_stock', 'out', 'lost', 'total']) e.totals[k] += Number(p.stock[k]) || 0
+  }
+  for (const g of map.values()) g.items.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  return [...map.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, undefined, { numeric: true }))
+}
+
+function StockBar({ s, t }) {
+  return (
+    <div className="stock-bar" title={`${s.in_stock} in, ${s.out} out, ${s.lost} lost`}>
+      <span className="s-in" style={{ width: `${(s.in_stock / t) * 100}%` }} />
+      <span className="s-out" style={{ width: `${(s.out / t) * 100}%` }} />
+      <span className="s-lost" style={{ width: `${(s.lost / t) * 100}%` }} />
+    </div>
+  )
+}
+
+function ProductRow({ p, onOpen }) {
+  const t = Number(p.stock.total) || 1
+  return (
+    <tr className="clickable product-row" onClick={onOpen}>
+      <td className="primary-cell">
+        {p.name}
+        {Number(p.stock.damaged) > 0 && (
+          <>
+            {' '}
+            <Badge tone="error">{p.stock.damaged} damaged</Badge>
+          </>
+        )}
+        {(p.code_stem || p.sku) && (
+          <div className="muted small mono">
+            {p.code_stem ? `${p.code_stem}-${'0'.repeat(p.code_digits - 1)}1` : p.category === 'BLO' ? 'codes by hand' : p.sku}
+          </div>
+        )}
+      </td>
+      <td className="hide-sm">
+        <StockBar s={p.stock} t={t} />
+      </td>
+      <td className="num">{p.stock.in_stock}</td>
+      <td className="num">{p.stock.out}</td>
+      <td className={`num ${p.stock.lost ? 'error-text' : ''}`}>{p.stock.lost}</td>
+      <td className="num hide-sm">{p.stock.total}</td>
+      <td className="num muted">
+        <Icon name="chevronRight" size={16} />
+      </td>
+    </tr>
   )
 }
