@@ -13,6 +13,7 @@ export default function OverviewScreen({ engine, orgId, go, onShowHistory, overd
   const [pending, setPending] = useState([])
   const [attention, setAttention] = useState(0)
   const [sessions, setSessions] = useState([])
+  const [expanded, setExpanded] = useState({}) // long lists show the first few until asked
 
   useEffect(() => {
     let alive = true
@@ -116,7 +117,7 @@ export default function OverviewScreen({ engine, orgId, go, onShowHistory, overd
             }
           >
             Add a product, generate one label per physical item, print the labels and stick them on. Then scan
-            items out and in from <strong>Check out / in</strong>.
+            items out and in from <strong>Load &amp; return</strong>.
           </EmptyState>
         </Section>
       </>
@@ -136,7 +137,7 @@ export default function OverviewScreen({ engine, orgId, go, onShowHistory, overd
               <Icon name="clipboard" /> Start stocktake
             </button>
             <button className="primary" onClick={() => go('move')}>
-              <Icon name="scan" /> Check out / in
+              <Icon name="scan" /> Load &amp; return
             </button>
           </>
         }
@@ -163,85 +164,26 @@ export default function OverviewScreen({ engine, orgId, go, onShowHistory, overd
           icon="check"
           label="Available"
           value={stats.available}
-          hint={stats.damaged ? `${stats.in_stock} in stock · ${stats.damaged} damaged` : `${pct(stats.available)}% of units`}
+          hint={stats.damaged ? `${stats.in_stock} in stock, ${stats.damaged} damaged` : `${pct(stats.available)}% of units`}
           tone="ok"
         />
-        <Stat icon="truck" label="Out" value={stats.out} hint={`${outGroups.length} location${outGroups.length === 1 ? '' : 's'}`} tone={stats.out ? 'warn' : ''} />
+        <Stat icon="truck" label="Out" value={stats.out} hint={`on ${outGroups.length} van${outGroups.length === 1 ? '' : 's'} or job${outGroups.length === 1 ? '' : 's'}`} tone={stats.out ? 'warn' : ''} />
         <Stat icon="alert" label="Lost" value={stats.lost} hint="not returned or not found" tone={stats.lost ? 'error' : ''} />
       </div>
-
-      {overdue.length > 0 && (
-        <Section
-          flush
-          title={
-            <span className="row" style={{ gap: 8 }}>
-              <Icon name="clock" /> {scanReturns ? 'Overdue' : 'Not seen in the last stocktake'} ({overdue.length})
-            </span>
-          }
-          description={
-            scanReturns
-              ? `Out for more than ${overdueDays} day${overdueDays === 1 ? '' : 's'} — chase these up`
-              : `Loaded before “${lastCount?.name}” and not scanned in it — still at a job, or lost`
-          }
-        >
-          <ul className="list" data-testid="overdue">
-            {overdue.slice(0, 20).map(u => (
-              <li key={u.id} className="clickable" onClick={() => onShowHistory(u.code)}>
-                <div className="li-main">
-                  <span className="li-title mono">{u.code}</span>
-                  <span className="li-sub">
-                    {u.product}
-                    {u.vehicle_id && vName(u.vehicle_id) ? ` · ${vName(u.vehicle_id)}` : ''}
-                    {u.last_ref ? ` · ${u.last_ref}` : ''}
-                  </span>
-                </div>
-                <div className="li-end">
-                  <Badge tone="error">{scanReturns ? 'out' : 'loaded'} {timeAgo(u.out_since).replace(' ago', '')}</Badge>
-                </div>
-              </li>
-            ))}
-            {overdue.length > 20 && <li className="muted small">+{overdue.length - 20} more</li>}
-          </ul>
-        </Section>
-      )}
-
-      {damaged.length > 0 && (
-        <Section
-          flush
-          title={`Damaged (${damaged.length})`}
-          description="Not available until marked repaired (Inventory → product → Manage)"
-        >
-          <ul className="list" data-testid="damaged-list">
-            {damaged.slice(0, 10).map(u => (
-              <li key={u.id} className="clickable" onClick={() => onShowHistory(u.code)}>
-                <div className="li-main">
-                  <span className="li-title mono">{u.code}</span>
-                  <span className="li-sub">
-                    {u.product}
-                    {u.condition_note ? ` · ${u.condition_note}` : ''}
-                  </span>
-                </div>
-                <div className="li-end">{u.status === 'out' ? <Badge tone="warn">out</Badge> : null}</div>
-              </li>
-            ))}
-            {damaged.length > 10 && <li className="muted small">+{damaged.length - 10} more</li>}
-          </ul>
-        </Section>
-      )}
 
       <div className="overview-grid">
         <Section
           flush
-          title={scanReturns ? 'Out right now' : 'Last loaded'}
+          title={scanReturns ? 'Out right now' : 'Vans and jobs'}
           description={
             scanReturns
-              ? 'Grouped by the reference used when checking out'
-              : 'Loaded and not scanned in a stocktake since (returns aren’t scanned)'
+              ? 'What is out, grouped by van or job.'
+              : 'What went out on each van since the last stocktake. Returns aren’t scanned, so items stay here until they are counted.'
           }
         >
           {outGroups.length === 0 ? (
             <EmptyState icon="check" title="Everything is in">
-              No units are checked out.
+              Nothing is out. Loads show up here, grouped by van.
             </EmptyState>
           ) : (
             outGroups.map(g => (
@@ -255,17 +197,18 @@ export default function OverviewScreen({ engine, orgId, go, onShowHistory, overd
                         {g.vehicle.plate && <span className="muted small mono">{g.vehicle.plate}</span>}
                       </>
                     ) : (
-                      g.ref || <span className="muted">No vehicle or reference</span>
+                      g.ref || <span className="muted">No van or job</span>
                     )}
                     <Badge tone="warn">{g.list.length}</Badge>
                   </div>
                   <span className="muted small">{g.since ? `since ${timeAgo(g.since)}` : ''}</span>
                 </div>
+                {g.vehicle && g.refs.length > 0 && <div className="muted small">{g.refs.join(', ')}</div>}
                 <div className="codes ref-units">
                   {g.list.slice(0, 12).map(u => (
                     <code
                       key={u.id}
-                      title={overdueIds.has(u.id) ? `${u.product} — overdue` : u.product}
+                      title={overdueIds.has(u.id) ? `${u.product}: overdue` : u.product}
                       className={`clickable${overdueIds.has(u.id) ? ' overdue' : ''}`}
                       onClick={() => onShowHistory(u.code)}
                     >
@@ -279,55 +222,126 @@ export default function OverviewScreen({ engine, orgId, go, onShowHistory, overd
           )}
         </Section>
 
-        <Section
-          flush
-          title="Recent activity"
-          actions={
-            <button className="ghost btn-sm" onClick={() => go('activity')}>
-              View all <Icon name="chevronRight" size={16} />
-            </button>
-          }
-        >
-          {recent.length === 0 && pending.length === 0 ? (
-            <EmptyState icon="activity" title="No movements yet" />
-          ) : (
-            <ul className="list">
-              {pending.slice(0, 3).map(p => (
-                <li key={p.client_id}>
-                  <MoveIcon d={p.direction} />
-                  <div className="li-main">
-                    <span className="li-title mono">{p.code}</span>
-                    <span className="li-sub">{p.product ?? 'Unknown'}</span>
-                  </div>
-                  <div className="li-end">
-                    <Badge tone="warn">Waiting to sync</Badge>
-                  </div>
-                </li>
-              ))}
-              {recent.slice(0, 8 - Math.min(3, pending.length)).map(r => (
-                <li key={r.id} className="clickable" onClick={() => onShowHistory(r.code)}>
-                  <MoveIcon d={r.direction} />
-                  <div className="li-main">
-                    <span className="li-title mono">{r.code}</span>
-                    <span className="li-sub">
-                      {r.product}
-                      {r.reference ? ` · ${r.reference}` : ''}
-                    </span>
-                  </div>
-                  <div className="li-end">{timeAgo(r.scanned_at)}</div>
-                </li>
-              ))}
-            </ul>
+        <div className="stack" style={{ gap: 24 }}>
+          {overdue.length > 0 && (
+            <Section
+              flush
+              title={
+                <span className="row" style={{ gap: 8 }}>
+                  <Icon name="clock" /> {scanReturns ? 'Overdue' : 'Not seen in the last stocktake'} ({overdue.length})
+                </span>
+              }
+              description={
+                scanReturns
+                  ? `Out for more than ${overdueDays} day${overdueDays === 1 ? '' : 's'}. Chase these up.`
+                  : `Loaded before “${lastCount?.name}” and not counted in it. Still at a job, or lost.`
+              }
+            >
+              <ul className="list" data-testid="overdue">
+                {overdue.slice(0, expanded.overdue ? overdue.length : 5).map(u => (
+                  <li key={u.id} className="clickable" onClick={() => onShowHistory(u.code)}>
+                    <div className="li-main">
+                      <span className="li-title mono">{u.code}</span>
+                      <span className="li-sub">
+                        {u.product}
+                        {u.vehicle_id && vName(u.vehicle_id) ? `, ${vName(u.vehicle_id)}` : ''}
+                        {u.last_ref ? `, ${u.last_ref}` : ''}
+                      </span>
+                    </div>
+                    <div className="li-end">
+                      <Badge tone="error">
+                        {scanReturns ? 'out' : 'loaded'} {timeAgo(u.out_since).replace(' ago', '')}
+                      </Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <ShowAll n={overdue.length} shown={5} open={expanded.overdue} onToggle={() => setExpanded(x => ({ ...x, overdue: !x.overdue }))} />
+            </Section>
           )}
-        </Section>
+
+          {damaged.length > 0 && (
+            <Section flush title={`Damaged (${damaged.length})`} description="Not available until marked repaired in Inventory.">
+              <ul className="list" data-testid="damaged-list">
+                {damaged.slice(0, expanded.damaged ? damaged.length : 5).map(u => (
+                  <li key={u.id} className="clickable" onClick={() => onShowHistory(u.code)}>
+                    <div className="li-main">
+                      <span className="li-title mono">{u.code}</span>
+                      <span className="li-sub">
+                        {u.product}
+                        {u.condition_note ? `: ${u.condition_note}` : ''}
+                      </span>
+                    </div>
+                    <div className="li-end">{u.status === 'out' ? <Badge tone="warn">out</Badge> : null}</div>
+                  </li>
+                ))}
+              </ul>
+              <ShowAll n={damaged.length} shown={5} open={expanded.damaged} onToggle={() => setExpanded(x => ({ ...x, damaged: !x.damaged }))} />
+            </Section>
+          )}
+
+          <Section
+            flush
+            title="Recent activity"
+            actions={
+              <button className="ghost btn-sm" onClick={() => go('activity')}>
+                All activity <Icon name="chevronRight" size={16} />
+              </button>
+            }
+          >
+            {recent.length === 0 && pending.length === 0 ? (
+              <EmptyState icon="activity" title="No movements yet">
+                Loads and returns appear here as soon as they are scanned.
+              </EmptyState>
+            ) : (
+              <ul className="list">
+                {pending.slice(0, 3).map(p => (
+                  <li key={p.client_id}>
+                    <MoveIcon d={p.direction} />
+                    <div className="li-main">
+                      <span className="li-title mono">{p.code}</span>
+                      <span className="li-sub">{p.product ?? 'Unknown'}</span>
+                    </div>
+                    <div className="li-end">
+                      <Badge tone="warn">Waiting to sync</Badge>
+                    </div>
+                  </li>
+                ))}
+                {recent.slice(0, 6 - Math.min(3, pending.length)).map(r => (
+                  <li key={r.id} className="clickable" onClick={() => onShowHistory(r.code)}>
+                    <MoveIcon d={r.direction} />
+                    <div className="li-main">
+                      <span className="li-title mono">{r.code}</span>
+                      <span className="li-sub">
+                        {r.product}
+                        {r.reference ? `, ${r.reference}` : ''}
+                      </span>
+                    </div>
+                    <div className="li-end">{timeAgo(r.scanned_at)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
       </div>
     </>
   )
 }
 
+// "Show all 23" under a list that was cut to its first few rows.
+function ShowAll({ n, shown, open, onToggle }) {
+  if (n <= shown) return null
+  return (
+    <button className="list-more" onClick={onToggle} data-testid="show-all">
+      {open ? 'Show fewer' : `Show all ${n}`}
+    </button>
+  )
+}
+
 function MoveIcon({ d }) {
   return (
-    <span className={`dir ${d}`} title={d === 'out' ? 'Checked out' : 'Checked in'}>
+    <span className={`dir ${d}`} title={d === 'out' ? 'Loaded' : 'Returned'}>
       <Icon name={d === 'out' ? 'arrowUp' : 'arrowDown'} size={16} />
     </span>
   )

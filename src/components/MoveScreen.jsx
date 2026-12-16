@@ -3,14 +3,15 @@ import { useScanner } from '../lib/useScanner.js'
 import { beep } from '../lib/beep.js'
 import { ScanInput, ScanFlash, ScanFeed, makeEntry } from './ScanParts.jsx'
 import Icon from './ui/Icon.jsx'
-import { PageHeader, Section, Stat, EmptyState, Modal, useUI } from './ui/ui.jsx'
+import { PageHeader, Section, EmptyState, Modal, useUI } from './ui/ui.jsx'
 import { DamageModal, useUnitActions } from './UnitActions.jsx'
 import LoadSheet from './LoadSheet.jsx'
 
 const STATUS_LABEL = { in_stock: 'in stock', out: 'out', lost: 'lost', retired: 'retired' }
 
 function entryFor(r, direction, vehicle) {
-  const verb = direction === 'out' ? (vehicle ? `On ${vehicle.name}` : 'Checked out') : 'Checked in'
+  // One name per action through the flow: Load → "Loaded", Return → "Returned".
+  const verb = direction === 'out' ? (vehicle ? `On ${vehicle.name}` : 'Loaded') : 'Returned'
   switch (r.result) {
     case 'ok':
       if (r.condition === 'damaged')
@@ -242,8 +243,8 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
   return (
     <>
       <PageHeader
-        title="Check out / in"
-        description="Scan labels to record items leaving or returning. No need to click — just scan."
+        title="Load & return"
+        description="Scan the label inside the van, then each item. No need to click anything."
       />
       {!sync.online && (
         <div className="notice offline">
@@ -257,16 +258,37 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
       <div className={`scan-layout mode-${direction}`}>
         <div className="scan-controls">
           <div className="segmented" role="group" aria-label="Direction">
-            <button className={direction === 'out' ? 'active out' : ''} aria-pressed={direction === 'out'} onClick={e => setDir('out', e)}>
-              <Icon name="arrowUp" /> Check OUT
+            <button
+              className={direction === 'out' ? 'active out' : ''}
+              aria-pressed={direction === 'out'}
+              onClick={e => setDir('out', e)}
+              data-testid="dir-out"
+            >
+              <Icon name="arrowUp" /> Load
             </button>
-            <button className={direction === 'in' ? 'active in' : ''} aria-pressed={direction === 'in'} onClick={e => setDir('in', e)}>
-              <Icon name="arrowDown" /> Check IN
+            <button
+              className={direction === 'in' ? 'active in' : ''}
+              aria-pressed={direction === 'in'}
+              onClick={e => setDir('in', e)}
+              data-testid="dir-in"
+            >
+              <Icon name="arrowDown" /> Return
             </button>
           </div>
-          <label>
-            Vehicle <span className="hint">scan the van’s label, or pick it</span>
-            <select value={vehicleId} onChange={e => setVehicleId(e.target.value)} data-testid="move-vehicle">
+          <div className={`load-context${vehicle ? ' has-van' : ''}`}>
+            <div className="load-van">
+              <div className="load-van-icon">
+                <Icon name="truck" />
+              </div>
+              <div className="load-van-text">
+                <span className="load-van-name">{vehicle ? vehicle.name : 'No van selected'}</span>
+                <span className="load-van-sub">
+                  {vehicle
+                    ? vehicle.plate || (direction === 'out' ? 'Items you scan go on this van' : 'Items you scan come off this van')
+                    : 'Scan the label inside the van, or pick it here'}
+                </span>
+              </div>
+            <select value={vehicleId} onChange={e => setVehicleId(e.target.value)} data-testid="move-vehicle" aria-label="Van">
               <option value="">No vehicle</option>
               {vehicles
                 .filter(v => v.active || v.id === vehicleId)
@@ -277,9 +299,9 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
                   </option>
                 ))}
             </select>
-          </label>
+            </div>
           <label>
-            Reference <span className="hint">optional — e.g. job or customer</span>
+            Job or customer <span className="hint">optional, shown on the load sheet and in Activity</span>
             <input
               list="move-refs"
               placeholder="e.g. Job 1043 · Smith party"
@@ -293,6 +315,7 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
               ))}
             </datalist>
           </label>
+          </div>
 
           <ScanFlash
             entry={feed[0]}
@@ -300,10 +323,10 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
               direction === 'out'
                 ? vehicle
                   ? `Ready to load ${vehicle.name}`
-                  : 'Ready to check OUT'
+                  : 'Ready to load'
                 : vehicle
                   ? `Ready to unload ${vehicle.name}`
-                  : 'Ready to check IN'
+                  : 'Ready to return'
             }
           />
           <ScanInput onScan={handleScan} />
@@ -319,12 +342,21 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
             onSheet={(list, title) => setSheet({ units: list, title })}
           />
         )}
-        <Section flush title="This session" description="Scans on this device since you opened this screen">
-          <div className="session-stats" style={{ padding: '16px 16px 0' }}>
-            <Stat label="Moved" value={counts.ok} tone={counts.ok ? 'ok' : ''} />
-            <Stat label="Need attention" value={counts.problems} tone={counts.problems ? 'warn' : ''} />
-          </div>
-          <div className="feed-panel" style={{ marginTop: 16, borderTop: '1px solid var(--border)' }}>
+        <Section
+          flush
+          title="This session"
+          description={
+            <span className="session-counts" data-testid="session-counts">
+              <span>
+                <b>{counts.ok}</b> scanned
+              </span>
+              <span className={counts.problems ? 'warn-count' : ''}>
+                <b>{counts.problems}</b> need a look
+              </span>
+            </span>
+          }
+        >
+          <div className="feed-panel">
             {feed.length ? (
               <ScanFeed entries={feed} actions={feedActions} />
             ) : (
@@ -342,7 +374,7 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
       {moving && (
         <Modal
           title={`Move ${moving.code} to…`}
-          description="The scan onto the old vehicle is undone and the unit is checked out onto the one you pick."
+          description="The scan onto the old vehicle is undone and the item is loaded onto the one you pick."
           onClose={() => setMoving(null)}
           size="sm"
         >
@@ -405,7 +437,7 @@ function VehicleLoad({ vehicle, units, direction, todayOnly, onSheet }) {
         todayOnly
           ? 'Everything scanned onto this vehicle today'
           : direction === 'out'
-            ? 'Everything checked out on this vehicle and not back yet'
+            ? 'Everything loaded on this van and not back yet'
             : 'Scan each one as it comes off. What’s left here didn’t come back.'
       }
     >

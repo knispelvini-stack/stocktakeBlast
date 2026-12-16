@@ -70,8 +70,8 @@ async function eventually(fn, expected, ms = 15000) {
   await page.locator(`[data-testid="overdue"] li:has-text("${y.code}")`).waitFor()
   const [lastClosed] = await q(`select name from count_sessions where status = 'closed' order by created_at desc limit 1`)
   assert.ok((await page.locator('section:has([data-testid="overdue"])').textContent()).includes(lastClosed.name))
-  await page.locator('h2:has-text("Last loaded")').waitFor()
-  step(`Overview → “Not seen in the last stocktake”: ${y.code} (loaded before the last finished stocktake); “Out right now” is now “Last loaded”`)
+  await page.locator('h2:has-text("Vans and jobs")').waitFor()
+  step(`Overview → “Not seen in the last stocktake”: ${y.code} (loaded before the last finished stocktake); “Out right now” is now “Vans and jobs”`)
 
   // ── load x on Van 2, double scan, then "next day" it goes out again
   await page.click('[data-nav="move"]')

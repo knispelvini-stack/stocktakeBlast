@@ -141,7 +141,7 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
     <>
       <PageHeader
         title="Activity"
-        description="Every check-out and check-in, with who did it and where it went. Scan a label here to filter by it."
+        description="Every load and return: who scanned it, when, and on which van or job. Scan a label here to filter by it."
         actions={
           <button className="secondary" onClick={exportCsv} disabled={!rows?.length && !pending.length}>
             <Icon name="download" /> Export CSV
@@ -165,7 +165,7 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
                 <div>
                   <code>{a.code ?? '—'}</code> {a.product && <strong>{a.product}</strong>}{' '}
                   <span className="muted small">
-                    {a.kind === 'move' ? (a.direction === 'out' ? 'check-out' : 'check-in') : a.kind} ·{' '}
+                    {a.kind === 'move' ? (a.direction === 'out' ? 'load' : 'return') : a.kind} ·{' '}
                     {formatDateTime(a.scanned_at)}
                   </span>
                   <div className="small muted">
@@ -213,8 +213,8 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
             Direction
             <select value={filters.direction} onChange={e => setFilters({ ...filters, direction: e.target.value })}>
               <option value="">Out and in</option>
-              <option value="out">Check-outs</option>
-              <option value="in">Check-ins</option>
+              <option value="out">Loads</option>
+              <option value="in">Returns</option>
             </select>
           </label>
           <label>
@@ -260,7 +260,7 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
 
         {rows !== null && rows.length === 0 && pendingShown.length === 0 ? (
           <EmptyState icon="activity" title={hasFilters ? 'No movements match' : 'No movements yet'}>
-            {hasFilters ? 'Try clearing a filter.' : 'Check-outs and check-ins appear here as soon as they’re scanned.'}
+            {hasFilters ? 'Try clearing a filter.' : 'Loads and returns appear here as soon as they’re scanned.'}
           </EmptyState>
         ) : (
           <div className="table-wrap">

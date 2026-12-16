@@ -107,12 +107,12 @@ async function scan(page, code) {
 
   // ── unload: what's still out with the van
   await page.click('[data-nav="move"]')
-  await page.click('button:has-text("Check IN")')
+  await page.click('[data-testid="dir-in"]')
   await scan(page, 'VEH-01')
   await flash.filter({ hasText: 'Unloading Van 2' }).waitFor()
   await page.locator('h2:has-text("Still out with Van 2 (3)")').waitFor()
   await scan(page, items[0])
-  await flash.filter({ hasText: 'Checked in' }).waitFor()
+  await flash.filter({ hasText: 'Returned' }).waitFor()
   await scan(page, items[1])
   await page.locator('h2:has-text("Still out with Van 2 (1)")').waitFor()
   assert.equal(await load.locator('code').count(), 1)

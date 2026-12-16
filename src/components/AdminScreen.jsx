@@ -67,7 +67,7 @@ export function CompanySettings({
             data-testid="scan-returns"
           />
           <span>
-            <b>We scan items when they come back</b> (Check IN)
+            <b>We scan items when they come back</b> (Return)
             <span className="hint" style={{ display: "block" }}>
               Off: items are scanned only when loading and in the stocktake.
               Loading an item that’s still “out” counts as a new load, and the
@@ -373,7 +373,7 @@ export function VehicleSettings({ engine, orgId }) {
     if (!active) {
       const ok = await ui.confirm({
         title: `Deactivate ${v.name}?`,
-        body: "It disappears from the check-out screen. Its history stays, and you can reactivate it later.",
+        body: "It disappears from Load & return. Its history stays, and you can reactivate it later.",
         confirmLabel: "Deactivate",
       });
       if (!ok) return;
@@ -404,7 +404,7 @@ export function VehicleSettings({ engine, orgId }) {
     <>
       <Section
         title="Add a vehicle"
-        description="Each vehicle gets a label (VEH-01, VEH-02…). Scan it on Check out / in to load or unload that vehicle."
+        description="Each vehicle gets a label (VEH-01, VEH-02…). Scan it on Load & return to load or unload that vehicle."
       >
         <form onSubmit={add} className="stack" style={{ gap: 14 }}>
           <div className="form-row">
