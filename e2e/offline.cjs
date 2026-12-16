@@ -57,7 +57,7 @@ async function scan(page, code) {
   step('online: app loaded, service worker active, badge "Synced"')
 
   await scan(page, c1)
-  await flash.filter({ hasText: 'Checked out' }).waitFor()
+  await flash.filter({ hasText: 'Loaded' }).waitFor()
   await page.waitForFunction(() => document.querySelector('.feed li .time')?.textContent.includes('synced'))
   assert.equal((await q('select status from units where code=$1', [c1]))[0].status, 'out')
   step(`online scan ${c1}: instant feedback, confirmed by server, DB status = out`)
@@ -66,16 +66,16 @@ async function scan(page, code) {
   await ctx.setOffline(true)
   await badge.filter({ hasText: 'Offline' }).waitFor()
   await scan(page, c2)
-  await flash.filter({ hasText: 'Checked out' }).waitFor()
+  await flash.filter({ hasText: 'Loaded' }).waitFor()
   await badge.filter({ hasText: 'Offline · 1 saved on device' }).waitFor()
   await scan(page, c2)
   await flash.filter({ hasText: 'Already out' }).waitFor()
   assert.equal((await q('select status from units where code=$1', [c2]))[0].status, 'in_stock', 'server untouched while offline')
-  step(`offline scan ${c2}: "Checked out" instantly, re-scan says "Already out" from the local cache, server untouched`)
+  step(`offline scan ${c2}: "Loaded" instantly, re-scan says "Already out" from the local cache, server untouched`)
 
   // conflict: c3 scanned OUT offline, but another device checks it out+in later
   await scan(page, c3)
-  await flash.filter({ hasText: 'Checked out' }).waitFor()
+  await flash.filter({ hasText: 'Loaded' }).waitFor()
   await page.waitForTimeout(50)
   await q(`update units set status='in_stock', last_moved_at = now() where code=$1`, [c3])
   step(`offline scan ${c3}; meanwhile "another device" moved it later (conflict prepared)`)

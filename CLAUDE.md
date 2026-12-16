@@ -23,9 +23,12 @@ read by keyboard-wedge (HID) USB/Bluetooth scanners. See README.md for the full 
   `join_with_pin()`. So `authenticated` means "anyone who can reach the API": every RPC must check
   `is_member()` (or `_require_owner()` for admin actions); never grant something to
   `authenticated` assuming it implies a real account.
-- No React Router — tab state in `App.jsx`. Navigation (`NAV` in App.jsx): Overview, Check out / in,
+- No React Router — tab state in `App.jsx`. Navigation (`NAV` in App.jsx): Overview, Load & return,
   Stocktake, Inventory, Activity; everything else lives in Settings (gear). Add screens there, not
   as new top-level tabs.
+- Look and feel: follow `DESIGN.md` (loading-bay signage: Barlow, hi-vis as a fill, sheets on
+  concrete, no shadowed card per thing). Design work uses the `frontend-design` skill in
+  `.claude/skills/`. Screen names: *Load & return* (Load → "Loaded", Return → "Returned").
 - UI: use the primitives in `src/components/ui/` (PageHeader, Section, Stat, EmptyState, Modal,
   Badge, Icon) and `useUI()` for `toast()` / `confirm()`. Never `window.alert` / `window.confirm`.
 - Every screen must pass the responsive audit (320–1440px, no page-level horizontal scroll,

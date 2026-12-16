@@ -56,7 +56,7 @@ async function scan(page, code) {
 
   const [{ code }] = await q(`select code from units where status = 'in_stock' order by code limit 1`)
   await scan(page, code)
-  await page.locator('.flash-title').filter({ hasText: 'Checked out' }).waitFor()
+  await page.locator('.flash-title').filter({ hasText: 'Loaded' }).waitFor()
   await page.locator('.sidebar .sync-main').filter({ hasText: 'Synced' }).waitFor()
   await page.click('[data-nav="activity"]')
   await page.waitForFunction(c => [...document.querySelectorAll('tbody tr')].some(tr => tr.textContent.includes(c) && tr.textContent.includes('Joao')), code)

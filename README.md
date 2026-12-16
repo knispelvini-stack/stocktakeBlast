@@ -3,7 +3,7 @@
 Inventory app for **one company** where **every physical unit has its own barcode label**,
 driven by any USB/Bluetooth barcode scanner in keyboard (HID) mode — no drivers, no app install.
 
-- **Check out / in** — scan units leaving (van, job, loan) and coming back, with an optional reference.
+- **Load & return** — scan units leaving (van, job, loan) and coming back, with an optional reference.
 - **Stocktake** — scan everything on the shelves; live expected vs counted, with the exact list of
   missing units, units found that the system had as out/lost, and unknown codes. Finishing can
   update stock (missing → lost, found → in stock).
@@ -13,7 +13,7 @@ driven by any USB/Bluetooth barcode scanner in keyboard (HID) mode — no driver
   person, van or job; filter by unit (scan a label), direction, vehicle and dates; CSV export; scans
   waiting to sync and sync conflicts are shown on top.
 - **Undo a scan / change van** — wrong item or wrong van: fix it from the scan list (see below).
-- **Load sheet** — on Check out / in, with a van selected: a printable list of what is on it (today's
+- **Load sheet** — on Load & return, with a van selected: a printable list of what is on it (today's
   loads when returns aren't scanned), grouped by product, a tick box per piece and signature lines.
 - The van, direction and reference being loaded are **remembered on the device for 12 hours**, so
   switching tabs or reloading doesn't silently drop the van from the next scans.
@@ -75,9 +75,9 @@ Every physical piece has one label with a meaningful code:
 The owner registers vehicles in **Settings → Vehicles** (name, optional plate). Each gets a label
 `VEH-01`, `VEH-02`… — print it and stick it inside the van.
 
-- **Loading:** on **Check out / in**, scan the van's label (or pick it), then scan the items.
+- **Loading:** on **Load & return**, scan the van's label (or pick it), then scan the items.
   The side panel lists everything on that van right now. Works offline.
-- **Unloading:** switch to **Check IN**, scan the van's label: the panel shows what is **still out
+- **Unloading:** switch to **Return**, scan the van's label: the panel shows what is **still out
   with that van**; each scanned item disappears from it. Whatever is left didn't come back.
 - **Overview → Out right now** groups by vehicle; **Activity** shows and filters by vehicle.
 - Unit codes can never start with `VEH-`, so a scan is never ambiguous. Vehicles are never deleted
@@ -85,7 +85,7 @@ The owner registers vehicles in **Settings → Vehicles** (name, optional plate)
 
 ## Fixing mistakes
 
-- **Undo** (Check out / in → the scan list): a scan not synced yet is simply taken out of the
+- **Undo** (Load & return → the scan list): a scan not synced yet is simply taken out of the
   queue — it never reaches the server. A synced scan gets a *correcting* movement (the opposite
   direction, linked to the original by `corrects_id`); undoing a check-in puts the unit back on the
   same van/reference. Nothing is deleted: Activity shows the original as **undone** and the fix as
@@ -130,7 +130,7 @@ loading a van and in the (weekly) stocktake:
   stock, marks missing ones lost and leaves *not back* ones out, so they show again next week.
 - Overview: **Last loaded** instead of *Out right now*, and **Not seen in the last stocktake** instead of
   *Overdue*.
-- Check IN still works for anyone who wants to use it.
+- Return still works for anyone who wants to use it.
 
 ## How the scanner works
 

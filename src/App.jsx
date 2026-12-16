@@ -18,7 +18,7 @@ import { useUI } from './components/ui/ui.jsx'
 // out of the way (gear). Same five destinations on desktop and phone.
 const NAV = [
   { id: 'overview', label: 'Overview', short: 'Home', icon: 'home', group: 'Operations' },
-  { id: 'move', label: 'Check out / in', short: 'Scan', icon: 'scan', group: 'Operations' },
+  { id: 'move', label: 'Load & return', short: 'Load', icon: 'scan', group: 'Operations' },
   { id: 'count', label: 'Stocktake', short: 'Count', icon: 'clipboard', group: 'Operations' },
   { id: 'inventory', label: 'Inventory', short: 'Items', icon: 'box', group: 'Records' },
   { id: 'activity', label: 'Activity', short: 'Activity', icon: 'activity', group: 'Records' },
