@@ -9,7 +9,7 @@ import { useScanner } from '../lib/useScanner.js'
 import { ConditionBadge, UnitModal } from './UnitActions.jsx'
 import ImportModal from './ImportModal.jsx'
 
-export default function ProductsScreen({ engine, orgId, onShowHistory, settings = {}, isOwner = false }) {
+export default function ProductsScreen({ engine, orgId, onShowHistory, settings = {}, isOwner = false, openCode = '', onOpened }) {
   const ui = useUI()
   const [highlight, setHighlight] = useState(null) // unit code to point at in the product
   const [importing, setImporting] = useState(false)
@@ -51,6 +51,13 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
     setHighlight(u.code)
     setSelected(u.product_id)
   }
+  // Opened from a code clicked elsewhere (Activity): jump to that unit once the cache is read.
+  useEffect(() => {
+    if (!openCode || !localUnits.length) return
+    openUnit(openCode)
+    onOpened?.()
+  }, [openCode, localUnits]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Scanning a label on the product list opens that unit.
   useScanner(openUnit, { ...settings, enabled: !selected && !studio && !creating && !importing })
 

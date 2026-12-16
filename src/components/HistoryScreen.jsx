@@ -25,7 +25,7 @@ function toIsoEndExclusive(d) {
   return x.toISOString()
 }
 
-export default function HistoryScreen({ engine, orgId, settings, initialCode = '' }) {
+export default function HistoryScreen({ engine, orgId, settings, initialCode = '', onShowUnit }) {
   const ui = useUI()
   const sync = useSyncExternalStore(engine.subscribe, engine.getState)
   const [filters, setFilters] = useState({ code: initialCode, direction: '', reference: '', from: '', to: '', vehicle: '' })
@@ -299,7 +299,12 @@ export default function HistoryScreen({ engine, orgId, settings, initialCode = '
                     <tr key={r.id} className={!r.applied ? 'late-row' : r.undone ? 'row-undone' : ''}>
                       <td className="muted">{formatDateTime(r.scanned_at)}</td>
                       <td>
-                        <button className="link mono" onClick={() => setFilters(f => ({ ...f, code: r.code }))}>
+                        <button
+                          className="link mono"
+                          title="Open this unit in Inventory"
+                          onClick={() => onShowUnit?.(r.code)}
+                          data-testid="activity-code"
+                        >
                           {r.code}
                         </button>{' '}
                         <span className="muted small">{r.product}</span>

@@ -86,6 +86,12 @@ async function scan(page, code) {
   await page.screenshot({ path: `${OUT}/corrections-2-search.png`, fullPage: true })
   step('Activity search: by van name, partial code (shows “undone” + “undo”), by person')
 
+  // a code in Activity opens that unit in Inventory
+  await page.locator(`[data-testid="activity-code"]:has-text("${x}")`).first().click()
+  await page.locator(`tr.row-highlight[data-unit="${x}"]`).waitFor()
+  await page.click('button.breadcrumb')
+  step(`clicking ${x} in Activity opens it in Inventory, highlighted`)
+
   // ── edit a product
   await page.click('[data-nav="inventory"]')
   await page.click('text=Castle 4x4')
