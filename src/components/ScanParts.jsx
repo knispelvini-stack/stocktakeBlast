@@ -1,23 +1,49 @@
-import { useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import Icon from './ui/Icon.jsx'
+import { cameraAvailable } from '../lib/cameraScan.js'
+
+const CameraScanner = lazy(() => import('./CameraScanner.jsx'))
 
 // Fallback/manual entry. A scanner typing into this field also works:
 // its trailing Enter submits the form.
 export function ScanInput({ onScan, placeholder = 'Type or scan a code' }) {
   const [value, setValue] = useState('')
+  const [camera, setCamera] = useState(false)
+  const closeCamera = useCallback(() => setCamera(false), [])
   return (
-    <form
-      className="scan-input"
-      onSubmit={e => {
-        e.preventDefault()
-        const v = value.trim()
-        if (v) onScan(v.toUpperCase())
-        setValue('')
-      }}
-    >
-      <input value={value} onChange={e => setValue(e.target.value)} placeholder={placeholder} />
-      <button className="secondary">Enter</button>
-    </form>
+    <>
+      {camera && (
+        <Suspense fallback={<div className="camera-panel"><p className="camera-msg">Starting camera…</p></div>}>
+          <CameraScanner onScan={onScan} onClose={closeCamera} />
+        </Suspense>
+      )}
+      <form
+        className="scan-input"
+        onSubmit={e => {
+          e.preventDefault()
+          const v = value.trim()
+          if (v) onScan(v.toUpperCase())
+          setValue('')
+        }}
+      >
+        <input value={value} onChange={e => setValue(e.target.value)} placeholder={placeholder} />
+        <button className="secondary">Enter</button>
+        {cameraAvailable() && !camera && (
+          <button
+            type="button"
+            className="secondary camera-btn"
+            onClick={e => {
+              e.currentTarget.blur()
+              setCamera(true)
+            }}
+            data-testid="open-camera"
+            title="Scan with the phone camera"
+          >
+            <Icon name="camera" /> <span className="camera-btn-label">Camera</span>
+          </button>
+        )}
+      </form>
+    </>
   )
 }
 
