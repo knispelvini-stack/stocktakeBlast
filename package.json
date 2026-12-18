@@ -16,6 +16,7 @@
     "@fontsource/barlow-semi-condensed": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@supabase/supabase-js": "^2.119.0",
+    "barcode-detector": "3.2.3",
     "idb": "^8.0.4",
     "jsbarcode": "^3.12.3",
     "qrcode": "^1.5.4",

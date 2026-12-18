@@ -457,6 +457,35 @@ select pg_temp.check(pg_temp.fails(format('update products set size_code = %L wh
 select import_products(:'org_a', '[{"type":"BAN","theme":"Bluey","size":"45x6","size_code":"c4","name":"Bluey combo 4.5x6","quantity":2}]'::jsonb) as imp \gset
 select pg_temp.check((select count(*) from units where code in ('BAN-BLUC4-01', 'BAN-BLUC4-02')) = 2, 'import with size_code → BAN-BLUC4-01..02');
 
+-- ═══════════ photos, replacement cost, usage report ═══════════
+select pg_temp.as_user('eeeeeeee-0000-0000-0000-000000000005') \gset
+select format('%s/%s/%s.jpg', :'org_a', :'d_id', gen_random_uuid()) as ph1 \gset
+select pg_temp.check(add_unit_photo(:'d_id', :'ph1', 'torn seam')->>'result' = 'ok', 'staff adds a photo to a unit');
+select pg_temp.check(add_unit_photo(:'d_id', :'ph1')->>'result' = 'already', 'same photo twice is idempotent');
+select pg_temp.check(pg_temp.fails(format('select add_unit_photo(%L, %L)', :'d_id', 'evil/../x.jpg')), 'photo path shape enforced');
+select pg_temp.check(pg_temp.fails(format('select add_unit_photo(%L, %L)', :'d_id', format('%s/%s/%s.jpg', :'org_a', gen_random_uuid(), gen_random_uuid()))), 'photo path must name the unit');
+select pg_temp.check((select count(*) from unit_photos where unit_id = :'d_id') = 1, 'photo listed');
+select pg_temp.check(pg_temp.fails(format('insert into unit_photos (org_id, unit_id, path) values (%L, %L, %L)', :'org_a', :'d_id', 'x')), 'no direct photo inserts');
+select pg_temp.check(pg_temp.fails(format('select set_product_cost(%L, 10)', :'prod_a')), 'staff cannot set cost');
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001') \gset
+select pg_temp.check(set_product_cost(:'prod_a', 120.499)->>'result' = 'ok', 'owner sets replacement cost');
+select pg_temp.check((select unit_cost from products where id = :'prod_a') = 120.50, 'cost rounded to cents');
+select pg_temp.check(pg_temp.fails(format('select set_product_cost(%L, -1)', :'prod_a')), 'negative cost refused');
+select pg_temp.check(pg_temp.fails(format('update products set unit_cost = 1 where id = %L', :'prod_a')), 'cost not writable directly');
+insert into products (org_id, name) values (:'org_a', 'Usage test') returning id as up \gset
+select string_agg(code, ',') as ucodes from generate_units(:'up', 2) \gset
+select gen_random_uuid() as ul1 \gset
+select sync_events(jsonb_build_array(
+  jsonb_build_object('kind','move','client_id',:'ul1','org_id',:'org_a','code',split_part(:'ucodes', ',', 1),'direction','out','vehicle_id',:'van1'),
+  jsonb_build_object('kind','move','client_id',gen_random_uuid(),'org_id',:'org_a','code',split_part(:'ucodes', ',', 2),'direction','out','vehicle_id',:'van1'))) as r \gset
+select pg_temp.check((select loads = 2 and load_days = 1 and sold_out_days = 1 and last_loaded is not null
+                      from usage_report(:'org_a', 30) where product_id = :'up'), 'usage: 2 loads, every unit out that day');
+select sync_events(jsonb_build_array(jsonb_build_object('kind','move','client_id',gen_random_uuid(),'org_id',:'org_a',
+  'code',split_part(:'ucodes', ',', 1),'direction','in','corrects',:'ul1'))) as r \gset
+select pg_temp.check((select loads = 1 and sold_out_days = 0 from usage_report(:'org_a', 30, 'Not/AZone') where product_id = :'up'), 'usage: undone load not counted (bad zone falls back)');
+select pg_temp.check((select loads = 0 and last_loaded is null from usage_report(:'org_a', 30) where product_id = :'tny'), 'usage: never loaded');
+select pg_temp.check(pg_temp.fails(format('select * from usage_report(%L, 0)', :'org_a')), 'usage: days validated');
+
 -- ═══════════ user B attacks org A ═══════════
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002') \gset
 select pg_temp.check((select count(*) from orgs) = 0, 'B sees no orgs');
@@ -510,6 +539,10 @@ select pg_temp.check((:'r'::jsonb)->0->>'result' = 'error', 'B cannot put its un
 select pg_temp.check(pg_temp.fails(format('insert into movements (org_id, unit_id, direction) values (%L, gen_random_uuid(), %L)', :'org_b', 'in')), 'no direct movement inserts');
 select pg_temp.check(pg_temp.fails(format('select _sync_move(%L::jsonb)', jsonb_build_object('client_id', gen_random_uuid(), 'org_id', :'org_b', 'code', 'X', 'direction', 'in'))), 'internal _sync_move not callable');
 select pg_temp.check(pg_temp.fails('select gen_unit_code()'), 'internal gen_unit_code not callable');
+select pg_temp.check(pg_temp.fails(format('select add_unit_photo(%L, %L)', :'d_id', format('%s/%s/%s.jpg', :'org_a', :'d_id', gen_random_uuid()))), 'B cannot add photos to A units');
+select pg_temp.check((select count(*) from unit_photos) = 0, 'B sees no A photos');
+select pg_temp.check(pg_temp.fails(format('select set_product_cost(%L, 1)', :'prod_a')), 'B cannot set A costs');
+select pg_temp.check(pg_temp.fails(format('select * from usage_report(%L, 30)', :'org_a')), 'B cannot read A usage');
 
 -- ═══════════ A state untouched ═══════════
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001') \gset

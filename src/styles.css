@@ -357,6 +357,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .scan-input { display: flex; gap: 8px; }
 .scan-input input { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.04em; font-size: 15px; }
+.scan-input .camera-btn { white-space: nowrap; }
+/* Phone camera scanning: an inline panel above the code field, so the flash stays visible */
+.camera-panel { background: var(--asphalt); color: #fff; border-radius: 6px; overflow: hidden; margin-bottom: 10px; }
+.camera-view { position: relative; aspect-ratio: 16 / 9; max-height: 42vh; width: 100%; background: #000; }
+.camera-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.camera-aim { position: absolute; left: 12%; right: 12%; top: 34%; bottom: 34%; border: 2px solid var(--hivis); border-radius: 4px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); }
+.camera-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; margin: 0; text-align: center; color: #fff; }
+.camera-panel > .camera-msg { position: static; padding: 24px; }
+.camera-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; flex-wrap: wrap; }
+.camera-bar .mono { font-family: var(--mono); }
+.camera-bar button.secondary { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.25); }
+@media (max-width: 640px) { .camera-view { aspect-ratio: 4 / 3; } }
+@media (max-width: 380px) { .camera-btn-label { display: none; } }
 .session-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .session-counts { display: flex; gap: 14px; font-size: 14px; color: var(--text-3); margin-top: 3px; }
 .session-counts b { color: var(--text); font-weight: 600; }
@@ -639,3 +652,34 @@ code.overdue::before { content: ''; display: inline-block; width: 6px; height: 6
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Unit photos */
+.field-label { display: block; font-size: 14px; font-weight: 500; color: var(--text); }
+.photo-picker { margin-top: 14px; }
+.photo-picker .photo-add { margin-top: 6px; }
+label.photo-add { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; position: relative; min-height: 40px; padding: 0 14px; border-radius: 6px; font-weight: 500; }
+label.photo-add.secondary { border: 1px solid var(--border-strong); background: var(--surface); }
+label.photo-add.ghost { padding: 0 8px; color: var(--text-2); }
+label.photo-add:hover { background: var(--surface-2); }
+label.photo-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; margin: 0; }
+label.photo-add.is-busy { opacity: .6; pointer-events: none; }
+.photo-chosen { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.photo-chosen img { width: 96px; height: 72px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
+.unit-photos { border-top: 1px solid var(--border); padding-top: 12px; }
+.photo-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 8px; }
+.photo-thumb { padding: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--surface-2); min-height: 0; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-big { position: fixed; inset: 0; z-index: 200; background: rgba(20,22,25,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; }
+.photo-big img { max-width: 100%; max-height: 82vh; object-fit: contain; border-radius: 4px; }
+.photo-big p { color: #fff; margin: 10px 0 0; font-size: 14px; }
+
+/* Small tab row (Inventory Stock | Usage, report periods) */
+.view-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 7px; background: var(--paper); border: 1px solid var(--border); }
+.view-tabs button { min-height: 36px; padding: 0 14px; border-radius: 5px; background: none; color: var(--text-3); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.view-tabs button:hover:not(.active) { color: var(--text); background: var(--surface-2); }
+.view-tabs button.active { background: var(--asphalt); color: #fff; }
+.inventory-views { align-self: flex-start; }
+.usage-head { justify-content: flex-start; }
+button.icon-only { padding: 0 10px; min-width: 40px; justify-content: center; }
+@media (max-width: 900px) { .view-tabs button { min-height: 40px; } }
+.panel-head:has(.view-tabs) { flex-wrap: wrap; }

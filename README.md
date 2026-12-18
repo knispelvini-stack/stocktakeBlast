@@ -147,6 +147,27 @@ affected by a keyboard-language mismatch.
 
 Legacy random codes are 8 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0/O or 1/I).
 
+**Phone camera.** The **Camera** button next to the code field (Load & return, Stocktake) and on
+the Inventory search opens the back camera. It uses the browser's `BarcodeDetector` where it
+exists (Android Chrome) and otherwise the ZXing WebAssembly decoder (iPhone), served from this site
+(`barcode-detector` / `zxing-wasm`, loaded only when the camera opens). A label held in view is read
+once (`createCameraDeduper` in `src/lib/cameraScan.js`, unit-tested); reads go to the same scan
+handler as a hardware scanner, so offline, undo and double-scan rules are identical. Needs HTTPS
+and camera permission. A hardware scanner is still faster for loading a full van.
+
+## Photos, replacement cost, usage
+
+- **Photos**: *Report damage* takes an optional photo; any unit can get photos from *Manage* in
+  Inventory. Photos are shrunk on the phone (~200 KB) and stored in the private Storage bucket
+  `unit-photos` as `<org>/<unit>/<uuid>.jpg` (Storage policies allow members of that org only);
+  `add_unit_photo()` registers them. They need a connection and are never deleted from the app.
+- **Replacement cost**: owners set it per product (*Edit*). Inventory shows what the units on hand
+  are worth and the value lost; the unit screen shows what to charge if a customer loses one.
+- **Usage** (Inventory → Usage): loads per product over 30 days / 90 days / 12 months, from the
+  movements (`usage_report()`; undo movements and undone loads are not counted). *Ran out* = a
+  product with 2+ units had every unit loaded on the same day: buy another. *Not used* = never
+  loaded in the period, with the money tied up in it.
+
 ## Offline mode
 
 The app is **local-first**: every scan is written to the device (IndexedDB) before anything else,
@@ -217,7 +238,6 @@ reloads the page offline, creates a stocktake, comes back online and checks the 
 
 - Inviting team members (no UI/RPC; add rows to `org_members` manually for now)
 - Billing / plans
-- Reports beyond the movement history / CSV
-- Camera scanning on phones
+- Reports beyond movement history, usage and value
 - Lists over 1000 units per product are truncated in the product screen (stock counts and
   stocktake summaries are computed in SQL and are not affected)

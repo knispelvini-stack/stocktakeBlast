@@ -14,6 +14,12 @@ read by keyboard-wedge (HID) USB/Bluetooth scanners. See README.md for the full 
   with both the happy path and a cross-tenant attempt, and run `supabase/tests/run.sh`.
 - Scanner detection logic stays pure in `src/lib/scanDetector.js` (unit-tested with `npm test`);
   `useScanner` only wires it to the DOM.
+- Camera scanning: the accept/ignore logic stays pure in `src/lib/cameraScan.js` (unit-tested);
+  `CameraScanner.jsx` only wires the camera. Camera reads call the same scan handler as the
+  hardware scanner. The ZXing wasm is self-hosted (no CDN). `e2e/camera.cjs` scans a real label via
+  Chromium's fake camera.
+- Photos live in the private Storage bucket `unit-photos` (`<org>/<unit>/<uuid>.jpg`), registered
+  via `add_unit_photo()`; never deleted. `products.unit_cost` is set only via `set_product_cost()` (owner).
 - Offline-first: scans go through the sync engine (`src/lib/sync.js`) → IndexedDB outbox →
   `sync_events()`. Never call the server directly from a scan handler. Every event's client UUID is
   the server row id (idempotency) — keep it that way. Conflicts resolve by `scanned_at`.

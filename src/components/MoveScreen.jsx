@@ -176,10 +176,10 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
     await record(entry.code, 'out', entry.move.reference, newVehicleId || null)
   }
 
-  async function reportDamage(entry, note) {
+  async function reportDamage(entry, note, photo) {
     const unit = units.find(u => u.code === entry.code)
     if (!unit) return ui.toast('This unit isn’t on this device yet — report it from Inventory.', 'error')
-    if (await unitActions.setCondition(unit, 'damaged', note)) {
+    if (await unitActions.setCondition(unit, 'damaged', note, photo)) {
       setDamaging(null)
       setFeed(f => f.map(e => (e.id === entry.id ? { ...e, damaged: true, kind: 'warn', detail: `reported damaged: ${note}` } : e)))
     }
@@ -369,7 +369,7 @@ export default function MoveScreen({ engine, orgId, settings, scanReturns = true
         </div>
       </div>
       {damaging && (
-        <DamageModal code={damaging.code} onClose={() => setDamaging(null)} onSave={note => reportDamage(damaging, note)} />
+        <DamageModal code={damaging.code} onClose={() => setDamaging(null)} onSave={(note, photo) => reportDamage(damaging, note, photo)} />
       )}
       {moving && (
         <Modal

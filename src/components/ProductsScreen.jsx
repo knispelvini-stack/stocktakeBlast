@@ -6,7 +6,10 @@ import NewProductModal from './NewProductModal.jsx'
 import Icon from './ui/Icon.jsx'
 import { PageHeader, Section, EmptyState, Modal, StatusBadge, Stat, Badge, useUI, timeAgo } from './ui/ui.jsx'
 import { useScanner } from '../lib/useScanner.js'
-import { ConditionBadge, UnitModal } from './UnitActions.jsx'
+import { ConditionBadge, UnitModal, formatMoney } from './UnitActions.jsx'
+import UsageReport from './UsageReport.jsx'
+import CameraScanner from './CameraScanner.jsx'
+import { cameraAvailable } from '../lib/cameraScan.js'
 import ImportModal from './ImportModal.jsx'
 
 export default function ProductsScreen({ engine, orgId, onShowHistory, settings = {}, isOwner = false, openCode = '', onOpened }) {
@@ -22,10 +25,12 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
   const [creating, setCreating] = useState(false)
   const [studio, setStudio] = useState(false)
   const [query, setQuery] = useState('')
+  const [view, setView] = useState('stock') // stock | usage
+  const [camera, setCamera] = useState(false)
 
   const load = useCallback(async () => {
     const [{ data: prods, error }, { data: stock }] = await Promise.all([
-      supabase.from('products').select('id, name, sku, category, code_stem, code_digits, theme_id, size, size_code').eq('org_id', orgId).order('name'),
+      supabase.from('products').select('id, name, sku, category, code_stem, code_digits, theme_id, size, size_code, unit_cost').eq('org_id', orgId).order('name'),
       supabase.from('product_stock').select('*').eq('org_id', orgId),
     ])
     if (error) {
@@ -61,7 +66,7 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
   }, [openCode, localUnits]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scanning a label on the product list opens that unit.
-  useScanner(openUnit, { ...settings, enabled: !selected && !studio && !creating && !importing })
+  useScanner(openUnit, { ...settings, enabled: !selected && !studio && !creating && !importing && !camera })
 
   if (studio)
     return (
@@ -85,6 +90,7 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
         orgId={orgId}
         product={product}
         highlight={highlight}
+        isOwner={isOwner}
         onChanged={load}
         onShowHistory={onShowHistory}
         onBack={() => {
@@ -107,8 +113,11 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
       in_stock: t.in_stock + Number(p.stock.in_stock),
       out: t.out + Number(p.stock.out),
       lost: t.lost + Number(p.stock.lost),
+      value: t.value + (p.unit_cost != null ? Number(p.unit_cost) * (Number(p.stock.in_stock) + Number(p.stock.out)) : 0),
+      lostValue: t.lostValue + (p.unit_cost != null ? Number(p.unit_cost) * Number(p.stock.lost) : 0),
+      costed: t.costed + (p.unit_cost != null ? 1 : 0),
     }),
-    { units: 0, in_stock: 0, out: 0, lost: 0 },
+    { units: 0, in_stock: 0, out: 0, lost: 0, value: 0, lostValue: 0, costed: 0 },
   )
   const shown = (products ?? []).filter(
     p =>
@@ -180,12 +189,40 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
         </Section>
       ) : (
         <>
+          <div className="view-tabs inventory-views" role="tablist" aria-label="Inventory view">
+            <button role="tab" aria-selected={view === 'stock'} className={view === 'stock' ? 'active' : ''} onClick={() => setView('stock')} data-testid="view-stock">
+              <Icon name="box" size={16} /> Stock
+            </button>
+            <button role="tab" aria-selected={view === 'usage'} className={view === 'usage' ? 'active' : ''} onClick={() => setView('usage')} data-testid="view-usage">
+              <Icon name="chart" size={16} /> Usage
+            </button>
+          </div>
+          {view === 'usage' ? (
+            <UsageReport orgId={orgId} products={products} onOpenProduct={id => setSelected(id)} />
+          ) : (
+          <>
           <div className="stats">
             <Stat label="Products" value={products.length} />
-            <Stat label="Units" value={totals.units} />
+            <Stat
+              label="Units"
+              value={totals.units}
+              hint={
+                totals.costed
+                  ? `worth ${formatMoney(totals.value)}${totals.costed < products.length ? ` (${products.length - totals.costed} products without a cost)` : ''}`
+                  : isOwner
+                    ? 'add replacement costs (Edit on a product) to see the value'
+                    : null
+              }
+            />
             <Stat label="In stock" value={totals.in_stock} tone="ok" />
-            <Stat label="Out / lost" value={`${totals.out} / ${totals.lost}`} tone={totals.lost ? 'error' : totals.out ? 'warn' : ''} />
+            <Stat
+              label="Out / lost"
+              value={`${totals.out} / ${totals.lost}`}
+              tone={totals.lost ? 'error' : totals.out ? 'warn' : ''}
+              hint={totals.lostValue ? `${formatMoney(totals.lostValue)} lost` : null}
+            />
           </div>
+          {camera && <CameraScanner once onScan={openUnit} onClose={() => setCamera(false)} />}
           {unitHits.length > 0 && (
             <Section flush title="Units" description="Codes matching your search — open one to manage it">
               <ul className="list" data-testid="unit-hits">
@@ -219,6 +256,11 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
                   <Icon name="search" size={16} />
                   <input placeholder="Search name, SKU or code — or scan" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search products" />
                 </div>
+                {cameraAvailable() && (
+                  <button className="secondary icon-only" onClick={() => setCamera(true)} title="Find a unit with the camera" aria-label="Find a unit with the camera" data-testid="inventory-camera">
+                    <Icon name="camera" />
+                  </button>
+                )}
               </div>
             }
           >
@@ -281,6 +323,8 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
               </div>
             )}
           </Section>
+          </>
+          )}
         </>
       )}
 
@@ -310,7 +354,7 @@ export default function ProductsScreen({ engine, orgId, onShowHistory, settings 
   )
 }
 
-function ProductDetail({ engine, orgId, product, highlight, onBack, onChanged, onShowHistory }) {
+function ProductDetail({ engine, orgId, product, highlight, isOwner, onBack, onChanged, onShowHistory }) {
   const ui = useUI()
   const [units, setUnits] = useState(null)
   const [count, setCount] = useState(1)
@@ -436,7 +480,17 @@ function ProductDetail({ engine, orgId, product, highlight, onBack, onChanged, o
         <Stat label="In stock" value={product.stock.in_stock} tone="ok" />
         <Stat label="Out" value={product.stock.out} tone={product.stock.out ? 'warn' : ''} />
         <Stat label="Lost" value={product.stock.lost} tone={product.stock.lost ? 'error' : ''} />
-        <Stat label="Total" value={product.stock.total} />
+        <Stat
+          label="Total"
+          value={product.stock.total}
+          hint={
+            product.unit_cost != null
+              ? `${formatMoney(product.unit_cost)} each · ${formatMoney(Number(product.unit_cost) * (Number(product.stock.in_stock) + Number(product.stock.out)))} on hand`
+              : isOwner
+                ? 'no replacement cost yet (Edit)'
+                : null
+          }
+        />
       </div>
 
       <Section
@@ -584,7 +638,7 @@ function ProductDetail({ engine, orgId, product, highlight, onBack, onChanged, o
         <UnitModal
           engine={engine}
           orgId={orgId}
-          unit={managing}
+          unit={{ ...managing, unit_cost: product.unit_cost }}
           onClose={() => setManaging(null)}
           onChanged={async () => {
             await load()
@@ -596,6 +650,7 @@ function ProductDetail({ engine, orgId, product, highlight, onBack, onChanged, o
       {editing && (
         <EditProductModal
           product={product}
+          isOwner={isOwner}
           onClose={() => setEditing(false)}
           onSaved={async () => {
             setEditing(false)
@@ -610,10 +665,11 @@ function ProductDetail({ engine, orgId, product, highlight, onBack, onChanged, o
 
 // Only name and SKU can change: category, theme, size and code scheme are
 // fixed once created (labels may already be printed). The database enforces it.
-function EditProductModal({ product, onClose, onSaved }) {
+function EditProductModal({ product, isOwner, onClose, onSaved }) {
   const ui = useUI()
   const [name, setName] = useState(product.name)
   const [sku, setSku] = useState(product.sku ?? '')
+  const [cost, setCost] = useState(product.unit_cost ?? '')
   const [busy, setBusy] = useState(false)
   async function save(e) {
     e.preventDefault()
@@ -622,8 +678,19 @@ function EditProductModal({ product, onClose, onSaved }) {
       .from('products')
       .update({ name: name.trim(), sku: sku.trim() || null })
       .eq('id', product.id)
+    if (error) {
+      setBusy(false)
+      return ui.toast(error.code === '23505' ? 'Another product already uses that SKU.' : error.message, 'error')
+    }
+    const newCost = String(cost).trim() === '' ? null : Number(cost)
+    if (isOwner && newCost !== (product.unit_cost == null ? null : Number(product.unit_cost))) {
+      const { error: costErr } = await supabase.rpc('set_product_cost', { p_product: product.id, p_cost: newCost })
+      if (costErr) {
+        setBusy(false)
+        return ui.toast(costErr.message, 'error')
+      }
+    }
     setBusy(false)
-    if (error) return ui.toast(error.code === '23505' ? 'Another product already uses that SKU.' : error.message, 'error')
     ui.toast('Product updated.', 'ok')
     onSaved()
   }
@@ -653,6 +720,22 @@ function EditProductModal({ product, onClose, onSaved }) {
           SKU <span className="hint">optional</span>
           <input value={sku} onChange={e => setSku(e.target.value)} maxLength={40} />
         </label>
+        {isOwner && (
+          <label>
+            Replacement cost per unit <span className="hint">AUD, optional</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={cost}
+              onChange={e => setCost(e.target.value)}
+              placeholder="e.g. 450"
+              data-testid="product-cost"
+            />
+            <span className="hint">What it costs to replace one. Used for stock value, lost value and charging customers.</span>
+          </label>
+        )}
       </form>
     </Modal>
   )
