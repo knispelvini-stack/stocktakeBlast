@@ -203,12 +203,16 @@ http
   })
   .listen(5191)
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm' }
+// Send the same site-wide headers as production (vercel.json), so e.g. a Permissions-Policy
+// that blocks the camera fails the camera e2e instead of only failing on real phones.
+const SITE_HEADERS = (require('../vercel.json').headers || []).filter(h => h.source === '/(.*)').flatMap(h => h.headers)
 http
   .createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
     let file = path.join(DIST, p)
     if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html')
+    for (const h of SITE_HEADERS) res.setHeader(h.key, h.value)
     res.setHeader('Content-Type', TYPES[path.extname(file)] || 'application/octet-stream')
     fs.createReadStream(file).pipe(res)
   })
